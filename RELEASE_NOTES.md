@@ -1,20 +1,15 @@
-## Vyperia Phone Cloner 1.0.1
+## Vyperia Phone Cloner 1.0.2
 
-Android file migration and app sharing by **[Vyperia](https://gitlab.com/ltseverydayyou)**.
+File and app sharing by **[Vyperia](https://gitlab.com/ltseverydayyou)**.
 
-Includes an Android 16 layout fix for the system status bar, navigation bar and keyboard, plus a separate development package for future testing.
+- Real app icons replace letter tiles.
+- English and Bulgarian throughout the app, including prompts and transfer messages. Starts with the phone’s language; switch with the top button or in Settings.
+- Optional keep-screen-on setting while sending or receiving with the app open.
+- Simpler instructions and subtle animations, with an option to turn animations off.
+- Share files from your gallery or file manager into Phone Cloner. Single and multiple files are supported, including apps that send files through ClipData. A saved copy stays in the selection after the source app closes.
+- Sort apps by name or size. Search selected files and received files.
+- Share a received file with another Android app.
 
-Bluetooth receiving also becomes available when Nearby devices access is enabled after starting Receive.
+Install this version on both phones. Wi-Fi or a hotspot is usually faster for large transfers. Bluetooth and optional Shizuku support remain available.
 
-- Send selected files, whole folders or accessible shared storage.
-- Share installed apps with their base and split APKs, then install them together on a compatible destination phone.
-- Export contacts as a vCard for importing on the new phone.
-- Transfer locally over Wi-Fi/hotspot or paired Bluetooth Classic.
-- Pair with a QR code or pairing code, and review incoming categories before accepting.
-- Encrypted transfers, SHA-256 file checks, progress, cancellation and retries that skip completed files.
-- Optional Shizuku support for accessible external app folders.
-- Dark dashboard styling inspired by the Roblox MCP Bridge Android app.
-
-Android 8.0 or newer. Install the same APK on both phones. For large copies, use the same Wi-Fi or a phone hotspot.
-
-Android's app sandboxes still apply: private app databases, account sign-ins, protected system data and DRM aren't copied. Shizuku adds supported external folders; it does not grant access to every app's private storage. Device-specific app splits may not install on different hardware.
+Private app data, sign-ins and purchases are not copied. Some shared apps may not support a different phone.

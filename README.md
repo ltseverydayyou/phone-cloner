@@ -1,10 +1,19 @@
 # Vyperia Phone Cloner
 
-An independent Android file migration and app sharing app by **[Vyperia](https://gitlab.com/ltseverydayyou)**. Built as a new project, with a UI inspired by the Android dashboard in [Roblox MCP Bridge](https://gitlab.com/ltseverydayyou/roblox-mcp-bridge).
+Move files, contacts and apps between Android phones with **[Vyperia Phone Cloner](https://gitlab.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
 
 ## Download
 
 Get the signed APK from [Releases](https://gitlab.com/ltseverydayyou/phone-cloner/-/releases). Install the same version on both Android phones. Android 8.0 or newer is required.
+
+## Make it yours
+
+- **English or Bulgarian:** starts in your phone's language (Bulgarian for BG, English for other languages). Tap the language button at the top to switch, or choose **Phone language** in Settings.
+- **Keep the screen on:** optional while sending or receiving with Phone Cloner open. The screen returns to normal when you stop.
+- **Animations:** subtle transitions; turn them off in Settings. Your phone's reduced motion setting is respected.
+- **Find things faster:** real app icons, app sorting by name or size, and searches for selected and received files.
+- **Add from another app:** select files in your gallery or file manager, tap **Share**, then choose **Vyperia Phone Cloner**. They join your selection; sharing alone never sends them. Shared files are copied into the app until you remove them or clear the selection.
+- **Share received files:** use **Share** in Received to send a file to another Android app.
 
 ## Transfer options
 
@@ -13,13 +22,13 @@ Get the signed APK from [Releases](https://gitlab.com/ltseverydayyou/phone-clone
 | Selected files | Android's file picker; multiple selections supported |
 | Whole folders | Folder picker, including nested folders |
 | Shared storage | Adds readable photos, videos, music, downloads, documents and other shared files; requires file access |
-| Installed apps | Packages the original base APK and every installed split into an `.apks` bundle |
-| Contacts | Exports a vCard; open it in Received to use Android's contact importer |
+| Installed apps | Choose apps in Apps; install them from Received on the new phone |
+| Contacts | Add contacts, then import them from Received on the new phone |
 | External app folders | Optional Shizuku access to supported `Android/data` and `Android/obb` folders |
 
-Add multiple categories to one selection. To make a larger migration, add all shared storage, select the apps you want, and add contacts. Unreadable items are reported rather than silently claimed as copied. Source files are copied and kept on the old phone.
+Add multiple categories to one selection. To make a larger migration, use **All photos and files**, select the apps you want, and add contacts. Files that cannot be opened are counted and skipped. Source files are copied and kept on the old phone.
 
-This is not an Android system image or an account-cloning tool. Standard Android and ADB/Shizuku cannot read every app's private `/data/user/0` data. App databases, saved account sessions, banking credentials, DRM, eSIMs, device encryption keys, SMS/call logs and protected system settings are not transferred. Use each app's migration/export feature or Android's setup transfer for those categories. Shizuku support varies by Android version and manufacturer.
+This is not an Android system image or an account-cloning tool. Standard Android and ADB/Shizuku cannot read every app's private `/data/user/0` data. App saved data, sign-ins, purchases, eSIMs, messages, call history and protected phone settings are not transferred. Use each app's migration/export feature or Android's setup transfer for those categories. Shizuku support varies by Android version and manufacturer.
 
 ## Send and receive
 
@@ -33,22 +42,22 @@ For Bluetooth, pair the phones in Android's Bluetooth settings, allow Nearby dev
 
 Transfers run in a foreground service with a visible Stop action. There is no boot receiver or unattended receiver. Receiving codes are temporary and expire after an idle period. Changing Wi-Fi/hotspot while receiving requires restarting Receive.
 
-## Integrity and recovery
+## If a transfer stops
 
-- A fresh 256-bit pairing secret is shared through the QR/pairing code and is never sent across the transfer connection.
-- An HMAC-SHA256 challenge/response authenticates both sides. HKDF-SHA256 derives separate directional keys from fresh nonces. AES-256-GCM authenticates and encrypts each bounded data record and its sequence.
-- Only an explicitly accepted incoming request can write received files.
-- Each file is streamed into a temporary file and checked against its SHA-256 checksum before finalization. Paths are confined to the transfer's destination folder.
-- Retry the **same selection** to skip files already verified in a previous attempt. The interrupted file restarts from its beginning. Completed-file receipts survive app restarts. Export files in Android's cache can be removed by the OS; re-add an app/contact export if that happens.
-- Existing destination data is preserved. If a received file was changed after transfer, a retry keeps the changed copy as `.previous-…` and writes a verified replacement.
+- Send the same selection again. Completed files are kept and skipped; the unfinished file starts again.
+- The receiving phone checks each file before marking it complete.
+- Files are encrypted while moving between your phones. Only accept requests you expect.
+- Existing files are kept. If you changed a received file, a retry keeps that changed copy and adds the received version.
 
-With All files access, received files are in `Download/Vyperia Phone Cloner/<transfer-id>/`. Without it, the app uses its external app-specific Received folder. Use **Save** before uninstalling if you need files from that folder. No personal files, pairing secrets or APK signing keys belong in this repository.
+With file access allowed, received files are in **Downloads → Vyperia Phone Cloner**. Otherwise they stay in the app's own folder. Use **Save** in Received to keep a separate copy before uninstalling.
 
-## App installation and Shizuku
+## Apps and Shizuku
 
-The receiving phone uses Android's PackageInstaller to install base/split APKs in one session, retaining their original signatures. Installation always requires the phone owner's confirmation. A device-specific split set may not work on a phone with a different CPU architecture, display configuration or Android version; an app may also require its store or licensing service. Sharing an APK does not share purchases or private app data. System apps are hidden by default and may not be installable on another phone.
+Sharing an app does not copy its sign-in, purchases or private saved data. Some apps may not work on a different phone. Android asks you to confirm each installation.
 
-Shizuku is optional and off by default. Start it, tap **Connect Shizuku**, and approve its permission dialog. The app binds a dedicated, non-daemon UserService with a narrow read/list/restore interface. It accepts shared-storage paths only and provides no generic shell interface. Restores target external `Android/data` and `Android/obb` files only, preserve existing files and remain subject to Android's permissions. Install the destination app and close it before restoring its external files.
+Shizuku is optional and off by default. Start Shizuku, open Settings in Phone Cloner, and tap **Connect** in the Shizuku section. This can add supported extra app files, such as game downloads. What is available depends on your Android version and phone.
+
+To restore these files, install the matching app on the new phone, close it, then use **Restore** in Received. Existing destination files are kept.
 
 ## Build
 
@@ -66,7 +75,7 @@ To run the instrumented transfer tests on a connected Android device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Tests cover the encrypted channel, rejected keys, invalid records, path traversal, a real loopback file transfer, empty files, receive category selection, completed-file retries, corrupted-file recovery and rejection without writes. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
+Tests cover the encrypted channel, rejected keys, invalid records, path traversal, a real loopback file transfer, empty files, receive category selection, completed-file retries, corrupted-file recovery rejection without writes, shared-file imports, real app icons, language switching and the screen-awake setting. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
 
 For a signed release, create an untracked `signing.properties`:
 
@@ -83,7 +92,7 @@ keyPassword=your-key-password
 
 Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.0.1` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
+CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.0.2` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
 
 ## References
 

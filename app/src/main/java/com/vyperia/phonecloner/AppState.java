@@ -71,7 +71,7 @@ public final class AppState {
     public synchronized void clear() {
         if (active) return;
         for (Source item : items.values()) {
-            if (item.mode.equals("file") && item.from.startsWith(new File(ctx.getCacheDir(), "exports").getPath() + "/")) new File(item.from).delete();
+            if (temporary(item)) new File(item.from).delete();
         }
         items.clear(); skipped = 0; batch = UUID.randomUUID().toString(); save();
         for (android.content.UriPermission grant : ctx.getContentResolver().getPersistedUriPermissions()) {
@@ -83,8 +83,11 @@ public final class AppState {
         if (active || busy || index < 0 || index >= items.size()) return;
         String key = new ArrayList<>(items.keySet()).get(index);
         Source row = items.remove(key);
-        if (row != null && row.from.startsWith(new File(ctx.getCacheDir(), "exports").getPath() + "/")) new File(row.from).delete();
+        if (row != null && temporary(row)) new File(row.from).delete();
         batch = UUID.randomUUID().toString(); save();
+    }
+    private boolean temporary(Source row) {
+        return row.mode.equals("file") && (row.from.startsWith(new File(ctx.getCacheDir(), "exports").getPath() + "/") || row.from.startsWith(new File(ctx.getFilesDir(), "shared").getPath() + "/"));
     }
     private void save() {
         try {
@@ -100,8 +103,8 @@ public final class AppState {
         notes.addLast(value);
     }
     public void fail(Exception e) {
-        error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-        note(error);
+        String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        note(reason); error = Words.friendly(ctx, reason);
     }
     public synchronized JSONObject snapshot() throws Exception {
         JSONArray rows = new JSONArray();
@@ -119,7 +122,12 @@ public final class AppState {
             .put("model", Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME)
             .put("storage", Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             .put("shizukuRunning", Privilege.running()).put("shizukuGranted", Privilege.granted()).put("shizukuReady", Privilege.get() != null)
-            .put("shizukuEnabled", ctx.getSharedPreferences("prefs", 0).getBoolean("shizuku", false));
+            .put("shizukuEnabled", ctx.getSharedPreferences("prefs", 0).getBoolean("shizuku", false))
+            .put("language", Words.language(ctx)).put("languageMode", ctx.getSharedPreferences("prefs", 0).getString("language", "auto"))
+            .put("keepAwake", ctx.getSharedPreferences("prefs", 0).getBoolean("keepAwake", false))
+            .put("animations", ctx.getSharedPreferences("prefs", 0).getBoolean("animations", true))
+            .put("statusText", Words.message(ctx, status)).put("detailText", Words.message(ctx, detail))
+            .put("errorText", error.isEmpty() ? "" : Words.text(ctx, Words.friendly(ctx, error)));
         if (pending != null) {
             JSONArray first = new JSONArray();
             long pendingBytes = 0;

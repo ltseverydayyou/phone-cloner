@@ -42,7 +42,7 @@ public final class TransferService extends Service {
         super.onCreate();
         state = AppState.get(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("transfers", "Phone transfers", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("transfers", Words.text(this, "Phone transfers"), NotificationManager.IMPORTANCE_LOW));
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) { stopSelf(); return START_NOT_STICKY; }
@@ -69,8 +69,8 @@ public final class TransferService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, TransferService.class).setAction("stop"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, "transfers").setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("Vyperia Phone Cloner").setContentText(text).setContentIntent(open)
-            .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null, "Stop", stop).build());
+            .setContentTitle("Vyperia Phone Cloner").setContentText(Words.message(this, text)).setContentIntent(open)
+            .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null, Words.text(this, "Stop"), stop).build());
         if (state.total > 0) builder.setProgress(1000, (int)Math.min(1000, state.done * 1000d / state.total), false);
         return builder.build();
     }
@@ -89,9 +89,9 @@ public final class TransferService extends Service {
             }
             @Override public void file(String name, int completed) {
                 state.detail = name; state.finished = completed;
-                notice(state.status + " · " + completed + "/" + state.files);
+                notice(Words.message(TransferService.this, state.status) + " · " + completed + "/" + state.files);
             }
-            @Override public void bytes(long count) { state.done = count; notice(state.status + " · " + Paths.bytes(count)); }
+            @Override public void bytes(long count) { state.done = count; notice(Words.message(TransferService.this, state.status) + " · " + Paths.bytes(count)); }
         };
     }
     public static List<String> addresses() throws SocketException {
@@ -182,7 +182,7 @@ public final class TransferService extends Service {
                     state.accepted = null;
                     CountDownLatch decision = new CountDownLatch(1);
                     state.decision = decision; state.sender = sender; state.pending = rows;
-                    state.status = "Review incoming files"; state.detail = "Open Phone Cloner to accept or decline";
+                    state.status = "Review incoming files"; state.detail = "Accept or decline on this phone.";
                     noticeAt = 0; notice("Incoming files · tap to review");
                     try {
                         if (!decision.await(5, TimeUnit.MINUTES)) throw new IOException("Receive request expired");
@@ -190,7 +190,7 @@ public final class TransferService extends Service {
                     } finally { state.pending = null; state.decision = null; }
                 }, progress(true));
                 state.status = "Received " + count + " files";
-                state.detail = "Saved in Received · ready for another transfer";
+                state.detail = "Open Received to find your files.";
                 state.note("Received " + count + " verified files over " + transport);
             } catch (Exception e) {
                 try { session.text(new JSONObject().put("error", e.getMessage()).toString()); } catch (Exception ignored) {}
@@ -208,7 +208,7 @@ public final class TransferService extends Service {
     private void send(String code, String device) {
         state.receiving = false;
         state.status = "Connecting to receiving phone";
-        state.detail = "Keep the receiver open";
+        state.detail = "Keep Phone Cloner open on the new phone.";
         try {
             Uri uri = Uri.parse(code == null ? "" : code.trim());
             if (!"vpc1".equals(uri.getScheme()) || uri.getHost() == null || uri.getPort() < 1 || uri.getPort() > 65535) throw new IOException("Scan or paste the receiver's pairing code");
@@ -236,11 +236,11 @@ public final class TransferService extends Service {
             try (Wire wire = Wire.connect(input, output, key, true)) {
                 state.status = "Waiting for receiver approval"; state.detail = "Accept the request on your other phone";
                 int count = Transfer.send(this, wire, state.sources(), state.batch(), Build.MANUFACTURER + " " + Build.MODEL, progress(false));
-                state.status = "Sent " + count + " files"; state.detail = "Every file was verified on the receiving phone";
+                state.status = "Sent " + count + " files"; state.detail = "Your files are on the new phone.";
                 state.note("Sent " + count + " verified files over " + state.transport);
             } finally { Arrays.fill(key, (byte)0); }
         } catch (Exception e) {
-            if (!stopped) { state.fail(e); state.status = "Transfer interrupted"; state.detail = "Verified files were kept. Retry the same selection to skip them."; }
+            if (!stopped) { state.fail(e); state.status = "Transfer interrupted"; state.detail = "Your finished files are safe. Send the same selection again to continue."; }
         } finally { main.post(this::stopSelf); }
     }
     @Override public void onDestroy() {

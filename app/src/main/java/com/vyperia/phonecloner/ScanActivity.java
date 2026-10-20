@@ -24,10 +24,10 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.rgb(10,10,10));
-        TextView title = new TextView(this); title.setText("Scan the receiving phone’s QR code"); title.setTextColor(Color.WHITE); title.setTextSize(20); title.setPadding(24,24,24,24);
+        TextView title = new TextView(this); title.setText(Words.text(this, "Scan the receiving phone’s QR code")); title.setTextColor(Color.WHITE); title.setTextSize(20); title.setPadding(24,24,24,24);
         root.addView(title);
         preview = new SurfaceView(this); root.addView(preview, new LinearLayout.LayoutParams(-1,0,1));
-        Button cancel = new Button(this); cancel.setText("Cancel"); cancel.setOnClickListener(v -> finish()); root.addView(cancel);
+        Button cancel = new Button(this); cancel.setText(Words.text(this, "Cancel")); cancel.setOnClickListener(v -> finish()); root.addView(cancel);
         setContentView(root); preview.getHolder().addCallback(this);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
     }
@@ -49,7 +49,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
                 catch (RejectedExecutionException e) { decoding.set(false); }
             });
             camera.startPreview();
-        } catch (Exception e) { Toast.makeText(this, "Camera unavailable. Paste the pairing code instead.", Toast.LENGTH_LONG).show(); finish(); }
+        } catch (Exception e) { Toast.makeText(this, Words.text(this, "Camera unavailable. Paste the connection code instead."), Toast.LENGTH_LONG).show(); finish(); }
     }
     private void decode(byte[] frame, int width, int height) {
         try {

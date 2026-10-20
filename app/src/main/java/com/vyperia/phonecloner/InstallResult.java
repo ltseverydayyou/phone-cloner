@@ -14,6 +14,6 @@ public final class InstallResult extends BroadcastReceiver {
                 try { ctx.startActivity(confirm); } catch (Exception e) { state.fail(e); }
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) state.note("App installed successfully");
-        else state.fail(new java.io.IOException("Install: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
+        else state.fail(new java.io.IOException("This app could not be installed. It may not support this phone."));
     }
 }

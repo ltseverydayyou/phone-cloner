@@ -28,6 +28,12 @@ public final class MainActivity extends Activity {
     private AppState state;
     private Runnable afterGrant;
     private File export;
+    private boolean showShared;
+    private final Handler screen = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.ExecutorService icons = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final Runnable awake = new Runnable() {
+        @Override public void run() { updateAwake(); screen.postDelayed(this, 400); }
+    };
     private final Shizuku.OnBinderReceivedListener binder = () -> runOnUiThread(this::maybeBind);
     private final Shizuku.OnRequestPermissionResultListener shizukuGrant = (code, result) -> runOnUiThread(() -> {
         if (result == PackageManager.PERMISSION_GRANTED) maybeBind();
@@ -43,6 +49,7 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) { if (showShared) reply("shared", "true"); }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
         });
         web.addJavascriptInterface(new Bridge(), "Phone");
@@ -68,12 +75,26 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume(); maybeBind();
+        screen.removeCallbacks(awake); screen.post(awake);
         if (state != null && state.active && state.receiving && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)) TransferService.bluetooth(this);
     }
+    @Override protected void onPause() {
+        screen.removeCallbacks(awake);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        super.onPause();
+    }
+    void updateAwake() {
+        boolean wanted = state != null && state.active && getSharedPreferences("prefs", 0).getBoolean("keepAwake", false);
+        boolean current = (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
+        if (wanted && !current) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else if (!wanted && current) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+    private String text(String value, Object... args) { return Words.text(this, value, args); }
     private void maybeBind() {
         if (getSharedPreferences("prefs", 0).getBoolean("shizuku", false) && Privilege.granted()) Privilege.bind(getApplicationContext());
     }
     private final class Bridge {
+        @JavascriptInterface public String words() { return Words.all(MainActivity.this).toString(); }
         @JavascriptInterface public String state() {
             try { return state.snapshot().toString(); }
             catch (Exception e) { return "{}"; }
@@ -90,7 +111,7 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.Cloner&&Cloner.result(" + JSONObject.quote(action) + "," + String.valueOf(value) + ")", null);
     }
     private void background(String title, Callable<Object> job) {
-        if (state.busy) { Toast.makeText(this, "Wait for the current task to finish", Toast.LENGTH_SHORT).show(); return; }
+        if (state.busy) { Toast.makeText(this, text("Wait for the current task to finish"), Toast.LENGTH_SHORT).show(); return; }
         state.busy = true; state.error = "";
         state.detail = switch (title) {
             case "apps" -> "Loading installed apps";
@@ -98,7 +119,7 @@ public final class MainActivity extends Activity {
             case "qr" -> "Preparing pairing code";
             case "install" -> "Preparing app install";
             case "save" -> "Saving file";
-            case "restore" -> "Restoring external app file";
+            case "restore" -> "Restoring app file";
             default -> "Preparing your selection";
         };
         state.work.submit(() -> {
@@ -110,7 +131,7 @@ public final class MainActivity extends Activity {
         });
     }
     private boolean idle() {
-        if (state.active || state.busy) { state.error = "Stop the current transfer or wait for the current task first"; return false; }
+        if (state.active || state.busy) { state.error = "Wait for this task to finish, or stop the transfer first."; return false; }
         return true;
     }
     private void ask(String[] permissions, Runnable next) {
@@ -124,13 +145,28 @@ public final class MainActivity extends Activity {
     }
     private boolean storage() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-            state.error = "Enable All files access in Settings to select all shared storage. You can pick individual files and folders without it.";
+            state.error = "Allow file access in Settings to add all files. You can also use Choose files or Choose folder.";
             return false;
         }
         return Build.VERSION.SDK_INT >= 30 || checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
     private void dispatch(String action, JSONObject args) throws Exception {
         switch (action) {
+            case "language":
+                String language = args.optString("value");
+                SharedPreferences.Editor prefs = getSharedPreferences("prefs", 0).edit();
+                if (language.equals("en") || language.equals("bg")) prefs.putString("language", language); else prefs.remove("language");
+                prefs.apply(); reply("preferences", state.snapshot()); break;
+            case "preferences":
+                if (args.has("keepAwake")) getSharedPreferences("prefs", 0).edit().putBoolean("keepAwake", args.getBoolean("keepAwake")).apply();
+                if (args.has("animations")) getSharedPreferences("prefs", 0).edit().putBoolean("animations", args.getBoolean("animations")).apply();
+                updateAwake(); reply("preferences", state.snapshot()); break;
+            case "icons":
+                JSONArray wanted = args.getJSONArray("ids");
+                icons.submit(() -> {
+                    try { JSONObject result = AppIcons.load(getApplicationContext(), wanted); runOnUiThread(() -> reply("icons", result)); }
+                    catch (Exception ignored) { runOnUiThread(() -> reply("icons", new JSONObject())); }
+                }); break;
             case "files":
                 if (!idle()) return;
                 Intent files = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
@@ -142,9 +178,9 @@ public final class MainActivity extends Activity {
             case "all":
                 if (!idle()) return;
                 if (!storage()) { if (Build.VERSION.SDK_INT < 30) ask(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, () -> { try { dispatch("all", new JSONObject()); } catch (Exception e) { state.fail(e); } }); return; }
-                new AlertDialog.Builder(this).setTitle("Add all accessible storage?")
-                    .setMessage("Adds shared photos, videos, downloads, documents and other readable files. Apps and contacts can be added separately. Unreadable folders are counted and skipped.")
-                    .setNegativeButton("Cancel", null).setPositiveButton("Add storage", (d,w) -> background("selection", () -> {
+                new AlertDialog.Builder(this).setTitle(text("Add all files on this phone?"))
+                    .setMessage(text("Adds photos, videos, downloads and documents that Android allows us to open. Add apps and contacts separately."))
+                    .setNegativeButton(text("Cancel"), null).setPositiveButton(text("Add files"), (d,w) -> background("selection", () -> {
                         Content content = new Content(this); content.allStorage(Privilege.get() != null); content.finish(); return "true";
                     })).show(); break;
             case "contacts":
@@ -155,7 +191,7 @@ public final class MainActivity extends Activity {
             case "addApps":
                 if (!idle()) return;
                 JSONArray ids = args.getJSONArray("ids"); boolean data = args.optBoolean("data");
-                if (data && Privilege.get() == null) throw new IOException("Connect Shizuku before adding external app folders");
+                if (data && Privilege.get() == null) throw new IOException("Connect Shizuku in Settings before adding app files.");
                 background("selection", () -> {
                     Content content = new Content(this); int failed = 0;
                     for (int i = 0; i < ids.length(); i++) {
@@ -163,7 +199,7 @@ public final class MainActivity extends Activity {
                         catch (Exception e) { failed++; state.note(ids.getString(i) + ": " + e.getMessage()); }
                     }
                     content.finish();
-                    if (failed > 0) state.error = failed + " apps could not be prepared; see Activity in Settings";
+                    if (failed > 0) state.error = "Some apps could not be added. Try choosing them again.";
                     return "true";
                 }); break;
             case "external":
@@ -178,20 +214,20 @@ public final class MainActivity extends Activity {
             case "remove": state.remove(args.getInt("index")); break;
             case "clear":
                 if (!idle()) return;
-                new AlertDialog.Builder(this).setTitle("Clear selection?").setMessage("Source files stay on this phone.")
-                    .setNegativeButton("Keep", null).setPositiveButton("Clear", (d,w) -> background("selection", () -> { state.clear(); return "true"; })).show(); break;
+                new AlertDialog.Builder(this).setTitle(text("Clear selection?")).setMessage(text("Your original files will stay on this phone."))
+                    .setNegativeButton(text("Keep"), null).setPositiveButton(text("Clear"), (d,w) -> background("selection", () -> { state.clear(); return "true"; })).show(); break;
             case "receive":
                 if (!idle()) return;
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 45);
                 TransferService.start(this, "receive", null, null); break;
             case "send":
                 if (!idle()) return;
-                if (state.sources().isEmpty()) throw new IOException("Choose something to send first");
+                if (state.sources().isEmpty()) throw new IOException("Choose some files or apps first.");
                 String code = args.getString("code"), device = args.optString("device");
-                if (!device.isEmpty() && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) throw new IOException("Enable Bluetooth access in Settings first");
+                if (!device.isEmpty() && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) throw new IOException("Allow Nearby devices access in Settings first.");
                 TransferService.start(this, "send", code, device); break;
             case "stop":
-                state.status = "Stopped"; state.detail = "Verified files were kept";
+                state.status = "Stopped"; state.detail = "Files already received have been kept.";
                 stopService(new Intent(this, TransferService.class)); break;
             case "accept":
                 if (state.decision != null) {
@@ -203,7 +239,7 @@ public final class MainActivity extends Activity {
             case "scan": startActivityForResult(new Intent(this, ScanActivity.class), 12); break;
             case "copy":
                 getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Phone Cloner pairing code", state.code));
-                Toast.makeText(this, "Pairing code copied", Toast.LENGTH_SHORT).show(); break;
+                Toast.makeText(this, text("Pairing code copied"), Toast.LENGTH_SHORT).show(); break;
             case "qr":
                 String text = state.code;
                 if (!text.isEmpty()) background("qr", () -> {
@@ -234,12 +270,19 @@ public final class MainActivity extends Activity {
             case "shizuku":
                 boolean enabled = args.optBoolean("enabled"); getSharedPreferences("prefs",0).edit().putBoolean("shizuku",enabled).apply();
                 if (!enabled) { Privilege.close(); break; }
-                if (!Privilege.running()) throw new IOException("Start Shizuku, then tap Connect again");
+                if (!Privilege.running()) throw new IOException("Open Shizuku, start it, then tap Connect again.");
                 if (Privilege.granted()) maybeBind(); else Shizuku.requestPermission(43); break;
             case "shizukuSite": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))); break;
             case "profile": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gitlab.com/ltseverydayyou"))); break;
             case "project": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gitlab.com/ltseverydayyou/phone-cloner"))); break;
             case "received": background("received", () -> TransferStore.received(this)); break;
+            case "share":
+                File sharing = TransferStore.validReceived(this, args.getString("path"));
+                Uri sharedUri = ShareProvider.uri(this, sharing);
+                Intent share = new Intent(Intent.ACTION_SEND).setType(getContentResolver().getType(sharedUri))
+                    .putExtra(Intent.EXTRA_STREAM, sharedUri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                share.setClipData(ClipData.newRawUri(sharing.getName(), sharedUri));
+                startActivity(Intent.createChooser(share, text("Share"))); break;
             case "open":
                 File file = TransferStore.validReceived(this,args.getString("path"));
                 if (file.getName().endsWith(".apk") || file.getName().endsWith(".apks")) { install(file); break; }
@@ -259,40 +302,40 @@ public final class MainActivity extends Activity {
         try { startActivity(new Intent(action)); } catch (Exception e) { state.fail(e); }
     }
     private void paired() {
-        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { state.error = "Allow Nearby devices access first"; return; }
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { state.error = "Allow Nearby devices access first."; return; }
         try {
             BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
-            if (adapter == null || !adapter.isEnabled()) throw new IOException("Turn Bluetooth on in Settings first");
+            if (adapter == null || !adapter.isEnabled()) throw new IOException("Turn on Bluetooth in Settings first.");
             List<BluetoothDevice> devices = new ArrayList<>(adapter.getBondedDevices());
-            if (devices.isEmpty()) throw new IOException("Pair both phones in Android Bluetooth settings first");
+            if (devices.isEmpty()) throw new IOException("Pair your phones in Bluetooth settings first.");
             String[] names = new String[devices.size()];
             for (int i = 0; i < devices.size(); i++) names[i] = devices.get(i).getName();
-            new AlertDialog.Builder(this).setTitle("Receiving phone").setItems(names, (d,which) -> {
+            new AlertDialog.Builder(this).setTitle(text("Choose the new phone")).setItems(names, (d,which) -> {
                 try { reply("device",new JSONObject().put("name",names[which]).put("address",devices.get(which).getAddress())); }
                 catch (Exception e) { state.fail(e); }
-            }).setNegativeButton("Cancel",null).show();
+            }).setNegativeButton(text("Cancel"),null).show();
         } catch (Exception e) { state.fail(e); }
     }
     private void install(File file) {
         if (!getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(this).setTitle("Allow app installs").setMessage("Enable installation from Phone Cloner, then tap Install again.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w) -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show(); return;
+            new AlertDialog.Builder(this).setTitle(text("Allow app installs")).setMessage(text("Allow Phone Cloner to install apps, then tap Install again."))
+                .setNegativeButton(text("Cancel"),null).setPositiveButton(text("Open settings"),(d,w) -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show(); return;
         }
-        new AlertDialog.Builder(this).setTitle("Install this app?").setMessage(file.getName() + "\nAndroid will check its signature and ask for confirmation. Private app data is not included.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Continue",(d,w) -> background("install",() -> { AppInstaller.install(this,file); return "true"; })).show();
+        new AlertDialog.Builder(this).setTitle(text("Install this app?")).setMessage(text("{0}\nFollow the Android prompts to install it. You may need to sign in again.", file.getName()))
+            .setNegativeButton(text("Cancel"),null).setPositiveButton(text("Continue"),(d,w) -> background("install",() -> { AppInstaller.install(this,file); return "true"; })).show();
     }
     private void restorePrompt(String path) throws Exception {
         File file = TransferStore.validReceived(this,path);
-        if (Privilege.get() == null) throw new IOException("Connect Shizuku before restoring external app folders");
+        if (Privilege.get() == null) throw new IOException("Connect Shizuku in Settings before restoring app files.");
         int index = file.getPath().indexOf("/App data/");
-        if (index < 0) throw new IOException("This is not an external app folder backup");
+        if (index < 0) throw new IOException("Choose a received app file to restore.");
         String relative = file.getPath().substring(index + "/App data/".length());
         File dest = new File(Environment.getExternalStorageDirectory(),relative);
-        new AlertDialog.Builder(this).setTitle("Restore external app file?").setMessage("Copies " + relative + ". Existing files are kept. Close the destination app first. Android may restrict some folders.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w) -> background("restore",() -> {
+        new AlertDialog.Builder(this).setTitle(text("Restore this app file?")).setMessage(text("Copy {0}? Close the matching app first. Existing files will be kept. Some folders may be unavailable.", relative))
+            .setNegativeButton(text("Cancel"),null).setPositiveButton(text("Restore"),(d,w) -> background("restore",() -> {
                 String result = Privilege.get().restore(file.getPath(),dest.getPath());
                 if (!"ok".equals(result)) throw new IOException(result);
-                state.note("External app file restored"); return "true";
+                state.note("App file restored"); return "true";
             })).show();
     }
     private void shared(Intent intent) {
@@ -300,7 +343,28 @@ public final class MainActivity extends Activity {
         ArrayList<Uri> uris = new ArrayList<>();
         if (Intent.ACTION_SEND.equals(intent.getAction())) { Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM); if (uri != null) uris.add(uri); }
         else if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) { ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (many != null) uris.addAll(many); }
-        if (!uris.isEmpty() && idle()) background("selection",() -> { Content content = new Content(this); for (Uri uri : uris) content.uri(uri,"Files/"); content.finish(); return "true"; });
+        boolean sharing = Intent.ACTION_SEND.equals(intent.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction());
+        if (!sharing) return;
+        if (intent.getClipData() != null) for (int i = 0; i < intent.getClipData().getItemCount(); i++) {
+            Uri uri = intent.getClipData().getItemAt(i).getUri(); if (uri != null) uris.add(uri);
+        }
+        LinkedHashSet<Uri> unique = new LinkedHashSet<>();
+        for (Uri uri : uris) if (uri != null && "content".equals(uri.getScheme())) unique.add(uri);
+        intent.setAction(null); intent.removeExtra(Intent.EXTRA_STREAM); intent.setClipData(null);
+        if (unique.isEmpty()) { state.error = "Share a photo, video or file with Phone Cloner to add it here."; return; }
+        showShared = true;
+        if (idle()) background("shared", () -> {
+            Content content = new Content(this); int added = 0;
+            for (Uri uri : unique) {
+                try { content.shared(uri); added++; }
+                catch (Exception e) { state.note(e.getMessage() == null ? "File unavailable" : e.getMessage()); }
+            }
+            content.finish();
+            if (added == 0) throw new IOException("This file can't be opened. Choose it again using Choose files.");
+            final int count = added;
+            runOnUiThread(() -> Toast.makeText(this, text("Added {0} files", count), Toast.LENGTH_SHORT).show());
+            return "true";
+        });
     }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); shared(intent); }
     @Override protected void onActivityResult(int code,int result,Intent data) {
@@ -337,6 +401,7 @@ public final class MainActivity extends Activity {
         if(web!=null)web.evaluateJavascript("window.Cloner&&Cloner.back()",null);
     }
     @Override protected void onDestroy() {
+        screen.removeCallbacksAndMessages(null); icons.shutdownNow();
         Shizuku.removeBinderReceivedListener(binder); Shizuku.removeRequestPermissionResultListener(shizukuGrant);
         afterGrant=null; export=null;
         if(web!=null){web.removeJavascriptInterface("Phone");web.stopLoading();web.destroy();web=null;}

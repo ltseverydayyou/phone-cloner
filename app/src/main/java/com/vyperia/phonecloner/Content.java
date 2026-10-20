@@ -28,6 +28,10 @@ public final class Content {
     public void finish() throws Exception { state.add(rows, skipped); }
 
     public void uri(Uri uri, String prefix) throws Exception {
+        uri(uri, prefix, false);
+    }
+    public void shared(Uri uri) throws Exception { uri(uri, "Files/", true); }
+    private void uri(Uri uri, String prefix, boolean keepCopy) throws Exception {
         String name = "file";
         long size = -1, modified = 0;
         try (Cursor cur = ctx.getContentResolver().query(uri, null, null, null, null)) {
@@ -40,8 +44,14 @@ public final class Content {
             }
         }
         String path = prefix + Paths.name(name);
-        if (size < 0) {
-            File stage = exportFile("picked-", "-" + Paths.name(name));
+        if (size < 0 || keepCopy) {
+            File stage;
+            if (keepCopy) {
+                File dir = new File(ctx.getFilesDir(), "shared");
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Could not prepare shared files");
+                if (dir.getUsableSpace() < Math.max(0, size) + 10485760) throw new IOException("Storage is full");
+                stage = File.createTempFile("shared-", "-" + Paths.name(name), dir);
+            } else stage = exportFile("picked-", "-" + Paths.name(name));
             try (InputStream in = ctx.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(stage)) {
                 if (in == null) throw new IOException("Cannot open " + name);
                 copy(in, out);
