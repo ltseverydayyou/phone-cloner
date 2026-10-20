@@ -70,6 +70,11 @@ goto fail
 :execute
 @rem Setup the command line
 
+if not exist "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" (
+    powershell.exe -NoProfile -NonInteractive -Command "$p = Join-Path $env:APP_HOME 'gradle\wrapper\gradle-wrapper.jar'; [IO.File]::WriteAllBytes($p, [Convert]::FromBase64String([IO.File]::ReadAllText($p + '.b64')))"
+    if errorlevel 1 exit /b 1
+)
+
 set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
 
 

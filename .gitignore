@@ -7,3 +7,5 @@ local.properties
 *.keystore
 signing.properties
 .idea/
+gradle/wrapper/gradle-wrapper.jar
+releases/*.apk

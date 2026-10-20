@@ -81,7 +81,7 @@ keyPassword=your-key-password
 
 Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-CI verifies source builds and tests. Version-tag pipelines publish the checked-in, locally signed APK and its checksum as a GitLab Release; private signing keys are not required by the runner.
+CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.0.0` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
 
 ## References
 

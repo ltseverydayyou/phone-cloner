@@ -115,6 +115,10 @@ case "$( uname )" in                #(
   NONSTOP* )        nonstop=true ;;
 esac
 
+if [ ! -f "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" ]; then
+    base64 -d "$APP_HOME/gradle/wrapper/gradle-wrapper.jar.b64" > "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" || exit 1
+fi
+
 CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
 
 
