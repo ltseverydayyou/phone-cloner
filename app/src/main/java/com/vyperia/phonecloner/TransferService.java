@@ -1,0 +1,243 @@
+package com.vyperia.phonecloner;
+
+import android.app.*;
+import android.bluetooth.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.net.Uri;
+import android.os.*;
+import android.util.Base64;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public final class TransferService extends Service {
+    public static final UUID BT_ID = UUID.fromString("4e35fb92-a52a-4efe-b201-df7dcbd626fe");
+    private static final int NOTICE = 42;
+    private final ExecutorService io = Executors.newCachedThreadPool();
+    private final List<Closeable> sockets = new CopyOnWriteArrayList<>();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean transferring = new AtomicBoolean();
+    private AppState state;
+    private PowerManager.WakeLock wake;
+    private byte[] secret;
+    private volatile boolean stopped;
+    private int failures;
+    private long noticeAt;
+
+    public static void start(Context ctx, String action, String code, String device) {
+        Intent intent = new Intent(ctx, TransferService.class).setAction(action);
+        if (code != null) intent.putExtra("code", code);
+        if (device != null) intent.putExtra("device", device);
+        ctx.startForegroundService(intent);
+    }
+    @Override public void onCreate() {
+        super.onCreate();
+        state = AppState.get(this);
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("transfers", "Phone transfers", NotificationManager.IMPORTANCE_LOW));
+    }
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) { stopSelf(); return START_NOT_STICKY; }
+        if ("stop".equals(intent.getAction())) { state.status = "Stopped"; stopSelf(); return START_NOT_STICKY; }
+        if (state.active || state.busy) { if (!state.active) stopSelf(); return START_NOT_STICKY; }
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTICE, notification("Preparing transfer"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            else startForeground(NOTICE, notification("Preparing transfer"));
+            state.active = true; state.error = ""; state.done = 0; state.total = 0; state.finished = 0;
+            PowerManager pm = getSystemService(PowerManager.class);
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhoneCloner:transfer");
+            wake.acquire(2 * 60 * 60 * 1000L);
+            if ("receive".equals(intent.getAction())) io.submit(this::receive);
+            else io.submit(() -> send(intent.getStringExtra("code"), intent.getStringExtra("device")));
+        } catch (Exception e) { state.fail(e); stopSelf(); }
+        return START_NOT_STICKY;
+    }
+    private Notification notification(String text) {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, TransferService.class).setAction("stop"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = new Notification.Builder(this, "transfers").setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("Vyperia Phone Cloner").setContentText(text).setContentIntent(open)
+            .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null, "Stop", stop).build());
+        if (state.total > 0) builder.setProgress(1000, (int)Math.min(1000, state.done * 1000d / state.total), false);
+        return builder.build();
+    }
+    private void notice(String text) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - noticeAt < 900) return;
+        noticeAt = now;
+        try { getSystemService(NotificationManager.class).notify(NOTICE, notification(text)); } catch (SecurityException ignored) {}
+    }
+    private Transfer.Progress progress(boolean receiving) {
+        return new Transfer.Progress() {
+            @Override public void begin(long bytes, int files) {
+                state.total = bytes; state.files = files; state.done = 0; state.finished = 0;
+                state.started = SystemClock.elapsedRealtime();
+                state.status = receiving ? "Receiving files" : "Sending files";
+            }
+            @Override public void file(String name, int completed) {
+                state.detail = name; state.finished = completed;
+                notice(state.status + " · " + completed + "/" + state.files);
+            }
+            @Override public void bytes(long count) { state.done = count; notice(state.status + " · " + Paths.bytes(count)); }
+        };
+    }
+    public static List<String> addresses() throws SocketException {
+        ArrayList<String> ips = new ArrayList<>();
+        Enumeration<NetworkInterface> nets = NetworkInterface.getNetworkInterfaces();
+        if (nets == null) return ips;
+        while (nets.hasMoreElements()) {
+            NetworkInterface net = nets.nextElement();
+            if (!net.isUp() || net.isLoopback() || net.getName().startsWith("tun") || net.getName().startsWith("rmnet")) continue;
+            Enumeration<InetAddress> all = net.getInetAddresses();
+            while (all.hasMoreElements()) {
+                InetAddress address = all.nextElement();
+                if (address instanceof Inet4Address && !address.isLoopbackAddress() && address.isSiteLocalAddress()) ips.add(address.getHostAddress());
+            }
+        }
+        return ips;
+    }
+    private void receive() {
+        state.receiving = true;
+        try {
+            secret = Wire.random(32);
+            ServerSocket listener = new ServerSocket();
+            listener.setReuseAddress(true); listener.bind(new InetSocketAddress(0)); sockets.add(listener);
+            List<String> ips = addresses();
+            String host = ips.isEmpty() ? "127.0.0.1" : ips.get(0);
+            state.code = "vpc1://" + host + ":" + listener.getLocalPort() + "/" + Base64.encodeToString(secret, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            state.status = "Ready to receive";
+            state.detail = ips.isEmpty() ? "Use Bluetooth, or connect to Wi-Fi and restart Receive" : "Scan the QR on your other phone, or copy the pairing code";
+            io.submit(this::receiveBluetooth);
+            main.postDelayed(this::expire, 30 * 60 * 1000L);
+            while (!stopped) {
+                Socket socket = listener.accept(); sockets.add(socket);
+                socket.setTcpNoDelay(true); socket.setSoTimeout(15000);
+                io.submit(() -> {
+                    try {
+                        if (!transferring.compareAndSet(false, true)) return;
+                        try {
+                            Wire wire = Wire.connect(socket.getInputStream(), socket.getOutputStream(), secret, false);
+                            socket.setSoTimeout(360000);
+                            receiveFrom(wire, "Wi-Fi");
+                        } finally { transferring.set(false); }
+                    } catch (Exception e) { receiveError(e); }
+                    finally { sockets.remove(socket); try { socket.close(); } catch (IOException ignored) {} }
+                });
+            }
+        } catch (Exception e) { if (!stopped) { state.fail(e); state.status = "Receiver stopped"; main.post(this::stopSelf); } }
+    }
+    private void expire() {
+        if (transferring.get()) { main.postDelayed(this::expire, 10 * 60 * 1000L); return; }
+        state.status = "Receiver code expired"; stopSelf();
+    }
+    private void receiveBluetooth() {
+        try {
+            BluetoothManager manager = getSystemService(BluetoothManager.class);
+            BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+            if (adapter == null || !adapter.isEnabled()) return;
+            BluetoothServerSocket listener = adapter.listenUsingRfcommWithServiceRecord("Vyperia Phone Cloner", BT_ID);
+            sockets.add(listener);
+            while (!stopped) {
+                BluetoothSocket socket = listener.accept(); sockets.add(socket);
+                if (!transferring.compareAndSet(false, true)) { socket.close(); sockets.remove(socket); continue; }
+                Runnable timeout = () -> { try { socket.close(); } catch (IOException ignored) {} };
+                main.postDelayed(timeout, 15000);
+                try {
+                    Wire wire = Wire.connect(socket.getInputStream(), socket.getOutputStream(), secret, false);
+                    main.removeCallbacks(timeout);
+                    receiveFrom(wire, "Bluetooth");
+                } catch (Exception e) { receiveError(e); }
+                finally { main.removeCallbacks(timeout); transferring.set(false); sockets.remove(socket); socket.close(); }
+            }
+        } catch (SecurityException e) { state.note("Bluetooth needs Nearby devices permission; Wi-Fi receiving is ready"); }
+        catch (Exception e) { if (!stopped) state.note("Bluetooth unavailable; Wi-Fi receiving is ready"); }
+    }
+    private void receiveFrom(Wire wire, String transport) throws Exception {
+        state.transport = transport;
+        try (Wire session = wire) {
+            try {
+                int count = Transfer.receive(this, session, (sender, rows) -> {
+                    state.accepted = null;
+                    CountDownLatch decision = new CountDownLatch(1);
+                    state.decision = decision; state.sender = sender; state.pending = rows;
+                    state.status = "Review incoming files"; state.detail = "Open Phone Cloner to accept or decline";
+                    noticeAt = 0; notice("Incoming files · tap to review");
+                    try {
+                        if (!decision.await(5, TimeUnit.MINUTES)) throw new IOException("Receive request expired");
+                        return state.accepted == null ? null : new HashSet<>(state.accepted);
+                    } finally { state.pending = null; state.decision = null; }
+                }, progress(true));
+                state.status = "Received " + count + " files";
+                state.detail = "Saved in Received · ready for another transfer";
+                state.note("Received " + count + " verified files over " + transport);
+            } catch (Exception e) {
+                try { session.text(new JSONObject().put("error", e.getMessage()).toString()); } catch (Exception ignored) {}
+                throw e;
+            }
+        }
+    }
+    private synchronized void receiveError(Exception e) {
+        if (stopped) return;
+        state.fail(e); state.status = "Ready to receive"; state.pending = null;
+        if ("Pairing code does not match".equals(e.getMessage()) && ++failures >= 8) {
+            state.status = "Pairing attempts exceeded · restart Receive"; main.post(this::stopSelf);
+        }
+    }
+    private void send(String code, String device) {
+        state.receiving = false;
+        state.status = "Connecting to receiving phone";
+        state.detail = "Keep the receiver open";
+        try {
+            Uri uri = Uri.parse(code == null ? "" : code.trim());
+            if (!"vpc1".equals(uri.getScheme()) || uri.getHost() == null || uri.getPort() < 1 || uri.getPort() > 65535) throw new IOException("Scan or paste the receiver's pairing code");
+            byte[] key = Base64.decode(uri.getLastPathSegment(), Base64.URL_SAFE | Base64.NO_WRAP);
+            if (key.length != 32) throw new IOException("Pairing code is incomplete");
+            InputStream input; OutputStream output;
+            if (device != null && !device.isEmpty()) {
+                BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
+                if (adapter == null || !adapter.isEnabled()) throw new IOException("Turn Bluetooth on first");
+                BluetoothSocket socket = adapter.getRemoteDevice(device).createRfcommSocketToServiceRecord(BT_ID);
+                sockets.add(socket);
+                Runnable timeout = () -> { try { socket.close(); } catch (IOException ignored) {} };
+                main.postDelayed(timeout, 45000);
+                try { socket.connect(); } finally { main.removeCallbacks(timeout); }
+                input = socket.getInputStream(); output = socket.getOutputStream(); state.transport = "Bluetooth";
+            } else {
+                String host = uri.getHost();
+                InetAddress address = InetAddress.getByName(host);
+                if (!address.isSiteLocalAddress() && !address.isLoopbackAddress() && !address.isLinkLocalAddress()) throw new IOException("Only local device addresses are supported");
+                Socket socket = new Socket(); sockets.add(socket);
+                socket.connect(new InetSocketAddress(address, uri.getPort()), 12000);
+                socket.setSoTimeout(360000); socket.setTcpNoDelay(true);
+                input = socket.getInputStream(); output = socket.getOutputStream(); state.transport = "Wi-Fi";
+            }
+            try (Wire wire = Wire.connect(input, output, key, true)) {
+                state.status = "Waiting for receiver approval"; state.detail = "Accept the request on your other phone";
+                int count = Transfer.send(this, wire, state.sources(), state.batch(), Build.MANUFACTURER + " " + Build.MODEL, progress(false));
+                state.status = "Sent " + count + " files"; state.detail = "Every file was verified on the receiving phone";
+                state.note("Sent " + count + " verified files over " + state.transport);
+            } finally { Arrays.fill(key, (byte)0); }
+        } catch (Exception e) {
+            if (!stopped) { state.fail(e); state.status = "Transfer interrupted"; state.detail = "Verified files were kept. Retry the same selection to skip them."; }
+        } finally { main.post(this::stopSelf); }
+    }
+    @Override public void onDestroy() {
+        stopped = true;
+        main.removeCallbacksAndMessages(null);
+        if (state != null) {
+            if (state.decision != null) state.decision.countDown();
+            state.active = false; state.receiving = false; state.code = ""; state.pending = null;
+        }
+        for (Closeable socket : sockets) try { socket.close(); } catch (Exception ignored) {}
+        sockets.clear(); io.shutdownNow();
+        if (secret != null) Arrays.fill(secret, (byte)0);
+        if (wake != null && wake.isHeld()) wake.release();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
+    }
+    @Override public IBinder onBind(Intent intent) { return null; }
+}

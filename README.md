@@ -1,93 +1,92 @@
 # Vyperia Phone Cloner
 
+An independent Android file migration and app sharing app by **[Vyperia](https://gitlab.com/ltseverydayyou)**. Built as a new project, with a UI inspired by the Android dashboard in [Roblox MCP Bridge](https://gitlab.com/ltseverydayyou/roblox-mcp-bridge).
 
+## Download
 
-## Getting started
+Get the signed APK from [Releases](https://gitlab.com/ltseverydayyou/phone-cloner/-/releases). Install the same version on both Android phones. Android 8.0 or newer is required.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Transfer options
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+| What | How it works |
+| --- | --- |
+| Selected files | Android's file picker; multiple selections supported |
+| Whole folders | Folder picker, including nested folders |
+| Shared storage | Adds readable photos, videos, music, downloads, documents and other shared files; requires file access |
+| Installed apps | Packages the original base APK and every installed split into an `.apks` bundle |
+| Contacts | Exports a vCard; open it in Received to use Android's contact importer |
+| External app folders | Optional Shizuku access to supported `Android/data` and `Android/obb` folders |
 
-## Add your files
+Add multiple categories to one selection. To make a larger migration, add all shared storage, select the apps you want, and add contacts. Unreadable items are reported rather than silently claimed as copied. Source files are copied and kept on the old phone.
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+This is not an Android system image or an account-cloning tool. Standard Android and ADB/Shizuku cannot read every app's private `/data/user/0` data. App databases, saved account sessions, banking credentials, DRM, eSIMs, device encryption keys, SMS/call logs and protected system settings are not transferred. Use each app's migration/export feature or Android's setup transfer for those categories. Shizuku support varies by Android version and manufacturer.
 
+## Send and receive
+
+1. Connect both phones to the same Wi-Fi, or connect one to the other's hotspot. Internet access is not required.
+2. On the new phone, tap **Receive files**.
+3. On the old phone, choose files/apps, tap **Send**, and scan the receiver's QR code or paste its pairing code.
+4. Review the request on the receiving phone, select the categories you want, and accept.
+5. Open **Received** to open files, save copies, install apps or import contacts.
+
+For Bluetooth, pair the phones in Android's Bluetooth settings, allow Nearby devices access, and then start Receive. The sender selects **Bluetooth**, scans/pastes the same pairing code, chooses the paired receiving phone and sends. Both phones need this app. The app uses Bluetooth Classic RFCOMM directly; it does not rely on Google Play Services or a cloud server. Wi-Fi is preferable for large copies.
+
+Transfers run in a foreground service with a visible Stop action. There is no boot receiver or unattended receiver. Receiving codes are temporary and expire after an idle period. Changing Wi-Fi/hotspot while receiving requires restarting Receive.
+
+## Integrity and recovery
+
+- A fresh 256-bit pairing secret is shared through the QR/pairing code and is never sent across the transfer connection.
+- An HMAC-SHA256 challenge/response authenticates both sides. HKDF-SHA256 derives separate directional keys from fresh nonces. AES-256-GCM authenticates and encrypts each bounded data record and its sequence.
+- Only an explicitly accepted incoming request can write received files.
+- Each file is streamed into a temporary file and checked against its SHA-256 checksum before finalization. Paths are confined to the transfer's destination folder.
+- Retry the **same selection** to skip files already verified in a previous attempt. The interrupted file restarts from its beginning. Completed-file receipts survive app restarts. Export files in Android's cache can be removed by the OS; re-add an app/contact export if that happens.
+- Existing destination data is preserved. If a received file was changed after transfer, a retry keeps the changed copy as `.previous-…` and writes a verified replacement.
+
+With All files access, received files are in `Download/Vyperia Phone Cloner/<transfer-id>/`. Without it, the app uses its external app-specific Received folder. Use **Save** before uninstalling if you need files from that folder. No personal files, pairing secrets or APK signing keys belong in this repository.
+
+## App installation and Shizuku
+
+The receiving phone uses Android's PackageInstaller to install base/split APKs in one session, retaining their original signatures. Installation always requires the phone owner's confirmation. A device-specific split set may not work on a phone with a different CPU architecture, display configuration or Android version; an app may also require its store or licensing service. Sharing an APK does not share purchases or private app data. System apps are hidden by default and may not be installable on another phone.
+
+Shizuku is optional and off by default. Start it, tap **Connect Shizuku**, and approve its permission dialog. The app binds a dedicated, non-daemon UserService with a narrow read/list/restore interface. It accepts shared-storage paths only and provides no generic shell interface. Restores target external `Android/data` and `Android/obb` files only, preserve existing files and remain subject to Android's permissions. Install the destination app and close it before restoring its external files.
+
+## Build
+
+Use JDK 17, Android SDK platform 36 and Build Tools 36.0.0. Gradle Wrapper is included.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/ltseverydayyou/phone-cloner.git
-git branch -M main
-git push -uf origin main
+
+To run the instrumented transfer tests on a connected Android device:
+
+```sh
+./gradlew :app:connectedDebugAndroidTest
 ```
 
-## Integrate with your tools
+Tests cover the encrypted channel, rejected keys, invalid records, path traversal, a real loopback file transfer, empty files, receive category selection, completed-file retries, corrupted-file recovery and rejection without writes. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
 
-* [Set up project integrations](https://gitlab.com/ltseverydayyou/phone-cloner/-/settings/integrations)
+For a signed release, create an untracked `signing.properties`:
 
-## Collaborate with your team
+```properties
+storeFile=/absolute/path/to/phone-cloner.jks
+storePassword=your-keystore-password
+keyAlias=vyperia
+keyPassword=your-key-password
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```sh
+./gradlew :app:assembleRelease
+```
 
-## Test and Deploy
+Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-Use the built-in continuous integration in GitLab.
+CI verifies source builds and tests. Version-tag pipelines publish the checked-in, locally signed APK and its checksum as a GitLab Release; private signing keys are not required by the runner.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## References
 
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- [Android Bluetooth RFCOMM connections](https://developer.android.com/develop/connectivity/bluetooth/connect-bluetooth-devices)
+- [Android all-files access and its limits](https://developer.android.com/training/data-storage/manage-all-files)
+- [Connected-device foreground service requirements](https://developer.android.com/develop/background-work/services/fgs/service-types#connected-device)
+- [Shizuku API and UserService guide](https://github.com/RikkaApps/Shizuku-API#userservice)
+- [Shizuku's ADB permission limits](https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging-start-by-connecting-to-a-computer-the-permission-of-adb-is-limited)
