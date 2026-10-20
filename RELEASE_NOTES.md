@@ -1,6 +1,10 @@
-## Vyperia Phone Cloner 1.0.0
+## Vyperia Phone Cloner 1.0.1
 
-The first Android release by **[Vyperia](https://gitlab.com/ltseverydayyou)**.
+Android file migration and app sharing by **[Vyperia](https://gitlab.com/ltseverydayyou)**.
+
+Includes an Android 16 layout fix for the system status bar, navigation bar and keyboard, plus a separate development package for future testing.
+
+Bluetooth receiving also becomes available when Nearby devices access is enabled after starting Receive.
 
 - Send selected files, whole folders or accessible shared storage.
 - Share installed apps with their base and split APKs, then install them together on a compatible destination phone.

@@ -21,6 +21,7 @@ public final class TransferService extends Service {
     private final List<Closeable> sockets = new CopyOnWriteArrayList<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AtomicBoolean transferring = new AtomicBoolean();
+    private final AtomicBoolean btOpen = new AtomicBoolean();
     private AppState state;
     private PowerManager.WakeLock wake;
     private byte[] secret;
@@ -34,6 +35,9 @@ public final class TransferService extends Service {
         if (device != null) intent.putExtra("device", device);
         ctx.startForegroundService(intent);
     }
+    public static void bluetooth(Context ctx) {
+        ctx.startService(new Intent(ctx, TransferService.class).setAction("bluetooth"));
+    }
     @Override public void onCreate() {
         super.onCreate();
         state = AppState.get(this);
@@ -42,6 +46,11 @@ public final class TransferService extends Service {
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) { stopSelf(); return START_NOT_STICKY; }
+        if ("bluetooth".equals(intent.getAction())) {
+            if (state.active && state.receiving) io.submit(this::receiveBluetooth);
+            else stopSelf();
+            return START_NOT_STICKY;
+        }
         if ("stop".equals(intent.getAction())) { state.status = "Stopped"; stopSelf(); return START_NOT_STICKY; }
         if (state.active || state.busy) { if (!state.active) stopSelf(); return START_NOT_STICKY; }
         try {
@@ -135,11 +144,13 @@ public final class TransferService extends Service {
         state.status = "Receiver code expired"; stopSelf();
     }
     private void receiveBluetooth() {
+        if (!btOpen.compareAndSet(false, true)) return;
+        BluetoothServerSocket listener = null;
         try {
             BluetoothManager manager = getSystemService(BluetoothManager.class);
             BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
             if (adapter == null || !adapter.isEnabled()) return;
-            BluetoothServerSocket listener = adapter.listenUsingRfcommWithServiceRecord("Vyperia Phone Cloner", BT_ID);
+            listener = adapter.listenUsingRfcommWithServiceRecord("Vyperia Phone Cloner", BT_ID);
             sockets.add(listener);
             while (!stopped) {
                 BluetoothSocket socket = listener.accept(); sockets.add(socket);
@@ -155,6 +166,13 @@ public final class TransferService extends Service {
             }
         } catch (SecurityException e) { state.note("Bluetooth needs Nearby devices permission; Wi-Fi receiving is ready"); }
         catch (Exception e) { if (!stopped) state.note("Bluetooth unavailable; Wi-Fi receiving is ready"); }
+        finally {
+            if (listener != null) {
+                sockets.remove(listener);
+                try { listener.close(); } catch (IOException ignored) {}
+            }
+            btOpen.set(false);
+        }
     }
     private void receiveFrom(Wire wire, String transport) throws Exception {
         state.transport = transport;

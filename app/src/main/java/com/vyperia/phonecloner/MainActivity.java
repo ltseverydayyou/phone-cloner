@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
+import android.widget.FrameLayout;
 import com.google.zxing.*;
 import com.google.zxing.common.BitMatrix;
 import org.json.*;
@@ -35,6 +36,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         state = AppState.get(this);
         web = new WebView(this); web.setBackgroundColor(Color.rgb(10,10,10));
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
@@ -44,14 +46,17 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
         });
         web.addJavascriptInterface(new Bridge(), "Phone");
-        setContentView(web);
-        web.setOnApplyWindowInsetsListener((view, insets) -> {
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
+        frame.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            } else view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
             return insets;
         });
+        frame.requestApplyInsets();
         try (InputStream in = getAssets().open("index.html")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
             while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
@@ -61,7 +66,10 @@ public final class MainActivity extends Activity {
         Shizuku.addRequestPermissionResultListener(shizukuGrant);
         shared(getIntent());
     }
-    @Override protected void onResume() { super.onResume(); maybeBind(); }
+    @Override protected void onResume() {
+        super.onResume(); maybeBind();
+        if (state != null && state.active && state.receiving && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)) TransferService.bluetooth(this);
+    }
     private void maybeBind() {
         if (getSharedPreferences("prefs", 0).getBoolean("shizuku", false) && Privilege.granted()) Privilege.bind(getApplicationContext());
     }
@@ -206,9 +214,17 @@ public final class MainActivity extends Activity {
                     return JSONObject.quote("data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP));
                 }); break;
             case "paired": ask(bluetoothPermissions(), this::paired); break;
-            case "bluetooth": ask(bluetoothPermissions(), () -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS)); break;
+            case "bluetooth": ask(bluetoothPermissions(), () -> {
+                if (state.active && state.receiving) TransferService.bluetooth(this);
+                openSettings(Settings.ACTION_BLUETOOTH_SETTINGS);
+            }); break;
             case "discoverable":
-                ask(bluetoothPermissions(), () -> { try { startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,120)); } catch (Exception e) { state.fail(e); } }); break;
+                ask(bluetoothPermissions(), () -> {
+                    try {
+                        if (state.active && state.receiving) TransferService.bluetooth(this);
+                        startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,120));
+                    } catch (Exception e) { state.fail(e); }
+                }); break;
             case "storage":
                 if (Build.VERSION.SDK_INT >= 30) startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
                 else ask(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, () -> state.note("Storage access allowed")); break;

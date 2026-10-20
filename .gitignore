@@ -9,3 +9,5 @@ signing.properties
 .idea/
 gradle/wrapper/gradle-wrapper.jar
 releases/*.apk
+__pycache__/
+*.pyc

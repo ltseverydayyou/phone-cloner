@@ -59,7 +59,7 @@ public final class RemoteFiles extends IFileAccess.Stub {
             if (!dest.startsWith(data) && !dest.startsWith(obb)) throw new IOException("Restore only supports Android/data and Android/obb");
             String src = source.getPath();
             String downloads = new File(root, "Download/Vyperia Phone Cloner").getCanonicalPath() + "/";
-            String fallback = new File(root, "Android/data/com.vyperia.phonecloner/files").getCanonicalPath() + "/";
+            String fallback = new File(root, "Android/data/" + BuildConfig.APPLICATION_ID + "/files").getCanonicalPath() + "/";
             if (!src.startsWith(downloads) && !src.startsWith(fallback)) throw new IOException("Choose a received backup");
             if (!source.isFile() || target.exists()) throw new IOException("Source missing or destination already exists; existing data is kept");
             File parent = target.getParentFile();
