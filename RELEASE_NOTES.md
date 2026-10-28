@@ -1,15 +1,14 @@
-## Vyperia Phone Cloner 1.0.2
+## Vyperia Phone Cloner 1.1.0
 
-File and app sharing by **[Vyperia](https://gitlab.com/ltseverydayyou)**.
+- Bluetooth automatically tries compatibility connections for older devices. Settings can prioritize compatibility mode. Pairing-code authentication and encrypted file transfer remain enabled.
+- Smaller Bluetooth records, bounded connection/handshake attempts and stalled-connection recovery.
+- Interrupted files resume from a verified partial copy when both phones use version 1.1 or newer. A mismatched prefix restarts safely, completed files are checked before skipping, and changed destination files are preserved.
+- Transfer speed, estimated time remaining and reused-byte progress. Remove unfinished copies from Settings without removing completed files.
+- Google account sign-in and account-sync shortcuts open Android's own settings. Google passwords and sign-in sessions are not copied.
+- Choose Drive or another installed cloud provider in the Android file picker, and save received files there. Google contacts must be synced onto the old phone before exporting them, or synced after signing in on the new phone.
+- Older-WebView JavaScript fixes, a fallback for phones without the document picker, lower preparation-space requirements for small exports, Android 10 storage permission handling, and an internal-storage fallback when external app storage is unavailable.
+- English and Bulgarian for the new controls and messages.
 
-- Real app icons replace letter tiles.
-- English and Bulgarian throughout the app, including prompts and transfer messages. Starts with the phone’s language; switch with the top button or in Settings.
-- Optional keep-screen-on setting while sending or receiving with the app open.
-- Simpler instructions and subtle animations, with an option to turn animations off.
-- Share files from your gallery or file manager into Phone Cloner. Single and multiple files are supported, including apps that send files through ClipData. A saved copy stays in the selection after the source app closes.
-- Sort apps by name or size. Search selected files and received files.
-- Share a received file with another Android app.
+Android 8.0+ remains required. Install the update on both phones for partial-file resume and the dedicated Bluetooth compatibility service. Wi-Fi or a hotspot is recommended for large copies.
 
-Install this version on both phones. Wi-Fi or a hotspot is usually faster for large transfers. Bluetooth and optional Shizuku support remain available.
-
-Private app data, sign-ins and purchases are not copied. Some shared apps may not support a different phone.
+Verified with local protocol/fallback tests, Android lint, and APK builds. Physical Bluetooth interoperability still depends on both phones' hardware and firmware and should be checked on the intended devices.

@@ -12,7 +12,9 @@ public final class Transfer {
         void begin(long bytes, int files);
         void file(String name, int completed);
         void bytes(long count);
+        default void reused(long count) {}
     }
+    interface StoreFactory { TransferStore open(String id, JSONArray manifest) throws Exception; }
     private static final Set<String> KINDS = new HashSet<>(Arrays.asList("file", "storage", "app", "appdata", "contacts"));
     private Transfer() {}
     private static JSONObject read(Wire wire, String type) throws Exception {
@@ -24,8 +26,12 @@ public final class Transfer {
     private static void send(Wire wire, String type) throws Exception { wire.text(new JSONObject().put("type", type).toString()); }
 
     public static int send(Context ctx, Wire wire, List<Source> rows, String id, String name, Progress progress) throws Exception {
+        return send(ctx, wire, rows, id, name, progress, 131072);
+    }
+    public static int send(Context ctx, Wire wire, List<Source> rows, String id, String name, Progress progress, int chunkSize) throws Exception {
+        if (chunkSize < 1024 || chunkSize > Wire.MAX) throw new IOException("Invalid transfer buffer");
         if (rows.isEmpty() || rows.size() > 50000) throw new IOException("Choose between 1 and 50,000 files");
-        wire.text(new JSONObject().put("type", "manifest").put("id", id).put("count", rows.size()).put("name", name).toString());
+        wire.text(new JSONObject().put("type", "manifest").put("id", id).put("count", rows.size()).put("name", name).put("resume", 1).toString());
         for (int start = 0; start < rows.size(); start += 100) {
             JSONArray batch = new JSONArray();
             for (int i = start; i < Math.min(rows.size(), start + 100); i++) batch.put(rows.get(i).json(false));
@@ -39,17 +45,32 @@ public final class Transfer {
         int count = 0, finished = 0;
         for (Source row : rows) if (kinds.contains(row.kind)) { total = Math.addExact(total, row.size); count++; }
         progress.begin(total, count);
+        byte[] buffer = new byte[chunkSize];
         for (int i = 0; i < rows.size(); i++) {
             Source row = rows.get(i);
             if (!kinds.contains(row.kind)) continue;
             progress.file(row.path, finished);
-            try (InputStream input = row.open(ctx)) {
-                wire.text(new JSONObject().put("type", "file").put("index", i).toString());
-                JSONObject ready = read(wire, "ready");
-                if (ready.optBoolean("skip")) { done += row.size; progress.bytes(done); finished++; continue; }
+            wire.text(new JSONObject().put("type", "file").put("index", i).toString());
+            JSONObject ready = read(wire, "ready");
+            if (ready.optBoolean("skip")) {
+                progress.reused(row.size); done += row.size; progress.bytes(done); finished++; continue;
+            }
+            InputStream input = row.open(ctx);
+            try {
                 MessageDigest hash = MessageDigest.getInstance("SHA-256");
-                byte[] buffer = new byte[131072];
-                long remaining = row.size;
+                long offset = 0;
+                if (ready.optInt("resume") == 1) {
+                    long proposed = ready.getLong("offset");
+                    if (proposed < 0 || proposed > row.size) throw new IOException("Invalid resume position");
+                    String prefix = ready.getString("prefixSha256");
+                    if (!prefix.matches("[a-f0-9]{64}")) throw new IOException("Invalid resume checksum");
+                    String actualPrefix = hashPrefix(input, proposed, hash, buffer);
+                    if (actualPrefix.equals(prefix)) offset = proposed;
+                    else { input.close(); input = row.open(ctx); hash.reset(); }
+                    wire.text(new JSONObject().put("type", "resume").put("offset", offset).toString());
+                }
+                progress.reused(offset); done += offset; progress.bytes(done);
+                long remaining = row.size - offset;
                 while (remaining > 0) {
                     if (Thread.currentThread().isInterrupted()) throw new IOException("Transfer cancelled");
                     int n = input.read(buffer, 0, (int)Math.min(buffer.length, remaining));
@@ -63,7 +84,7 @@ public final class Transfer {
                 wire.text(new JSONObject().put("type", "checksum").put("sha256", Paths.hex(hash.digest())).toString());
                 read(wire, "verified");
                 finished++;
-            }
+            } finally { input.close(); }
         }
         send(wire, "done");
         read(wire, "done");
@@ -71,8 +92,24 @@ public final class Transfer {
         return finished;
     }
 
+    private static String hashPrefix(InputStream input, long count, MessageDigest hash, byte[] buffer) throws Exception {
+        MessageDigest prefix = MessageDigest.getInstance("SHA-256");
+        while (count > 0) {
+            if (Thread.currentThread().isInterrupted()) throw new IOException("Transfer cancelled");
+            int n = input.read(buffer, 0, (int)Math.min(buffer.length, count));
+            if (n < 0) throw new IOException("Source changed while resuming");
+            if (n == 0) continue;
+            hash.update(buffer, 0, n); prefix.update(buffer, 0, n); count -= n;
+        }
+        return Paths.hex(prefix.digest());
+    }
+
     public static int receive(Context ctx, Wire wire, Approval approval, Progress progress) throws Exception {
+        return receive(wire, approval, progress, (id, manifest) -> new TransferStore(ctx, id, manifest));
+    }
+    static int receive(Wire wire, Approval approval, Progress progress, StoreFactory stores) throws Exception {
         JSONObject hello = read(wire, "manifest");
+        boolean resume = hello.optInt("resume") == 1;
         int count = hello.getInt("count");
         if (count < 1 || count > 50000) throw new IOException("Invalid file count");
         JSONArray rows = new JSONArray();
@@ -83,6 +120,7 @@ public final class Transfer {
             for (int i = 0; i < batch.length(); i++) {
                 JSONObject row = batch.getJSONObject(i);
                 String path = Paths.clean(row.getString("path"));
+                if (TransferStore.reserved(path)) throw new IOException("Reserved transfer path");
                 if (!paths.add(path.toLowerCase(Locale.ROOT))) throw new IOException("Duplicate destination path");
                 long size = row.getLong("size");
                 if (size < 0 || size > 8L * 1024 * 1024 * 1024 * 1024 || !KINDS.contains(row.getString("kind"))) throw new IOException("Unsupported file entry");
@@ -93,25 +131,30 @@ public final class Transfer {
         if (sender.length() > 120) sender = sender.substring(0, 120);
         Set<String> accepted = approval.choose(sender, rows);
         if (accepted == null || accepted.isEmpty()) throw new IOException("Transfer declined on the receiving phone");
+        accepted = new HashSet<>(accepted);
         accepted.retainAll(KINDS);
-        TransferStore store = new TransferStore(ctx, hello.getString("id"), rows);
+        if (accepted.isEmpty()) throw new IOException("No supported file types selected");
+        TransferStore store = stores.open(hello.getString("id"), rows);
         long total = 0, done = 0;
         int files = 0, finished = 0;
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i);
             if (accepted.contains(row.getString("kind"))) { total = Math.addExact(total, row.getLong("size")); files++; }
         }
-        File root = TransferStore.root(ctx);
-        if (total > root.getUsableSpace() - 16 * 1024 * 1024) {
+        if (total > store.available() - 16 * 1024 * 1024) {
             long needed = 0;
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.getJSONObject(i);
-                if (accepted.contains(row.getString("kind")) && !store.completed(i, row)) needed = Math.addExact(needed, row.getLong("size"));
+                if (accepted.contains(row.getString("kind")) && !store.completed(i, row)) {
+                    long partial = resume ? store.resumeSize(row.getString("path"), row.getLong("size")) : 0;
+                    needed = Math.addExact(needed, row.getLong("size") - partial);
+                }
             }
-            if (needed > root.getUsableSpace() - 16 * 1024 * 1024) throw new IOException("Not enough free space on this phone");
+            if (needed > store.available() - 16 * 1024 * 1024) throw new IOException("Not enough free space on this phone");
         }
         wire.text(new JSONObject().put("type", "accept").put("kinds", new JSONArray(accepted)).toString());
         progress.begin(total, files);
+        byte[] hashBuffer = new byte[131072];
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i);
             if (!accepted.contains(row.getString("kind"))) continue;
@@ -119,16 +162,31 @@ public final class Transfer {
             String path = row.getString("path");
             progress.file(path, finished);
             boolean skip = store.completed(i, row);
-            wire.text(new JSONObject().put("type", "ready").put("skip", skip).toString());
-            if (skip) { done += row.getLong("size"); progress.bytes(done); finished++; continue; }
+            if (skip) {
+                wire.text(new JSONObject().put("type", "ready").put("skip", true).toString());
+                progress.reused(row.getLong("size")); done += row.getLong("size"); progress.bytes(done); finished++; continue;
+            }
             File partial = store.partial(path);
+            boolean keepPartial = resume;
             try {
                 MessageDigest hash = MessageDigest.getInstance("SHA-256");
-                long remaining = row.getLong("size");
-                try (FileOutputStream out = new FileOutputStream(partial)) {
+                long offset = resume ? store.resumeSize(path, row.getLong("size")) : 0;
+                String prefixHash = Paths.hex(MessageDigest.getInstance("SHA-256").digest());
+                if (offset > 0) try (InputStream prefix = new FileInputStream(partial)) { prefixHash = hashPrefix(prefix, offset, hash, hashBuffer); }
+                JSONObject ready = new JSONObject().put("type", "ready").put("skip", false);
+                if (resume) ready.put("resume", 1).put("offset", offset).put("prefixSha256", prefixHash);
+                wire.text(ready.toString());
+                if (resume) {
+                    long chosen = read(wire, "resume").getLong("offset");
+                    if (chosen != 0 && chosen != offset) throw new IOException("Invalid resume response");
+                    if (chosen == 0) { offset = 0; hash.reset(); }
+                }
+                progress.reused(offset); done += offset; progress.bytes(done);
+                long remaining = row.getLong("size") - offset;
+                try (FileOutputStream out = new FileOutputStream(partial, offset > 0)) {
                     while (remaining > 0) {
                         byte[] bytes = wire.read();
-                        if (bytes.length > remaining) throw new IOException("File size mismatch");
+                        if (bytes.length > remaining) { keepPartial = false; throw new IOException("File size mismatch"); }
                         out.write(bytes); hash.update(bytes); remaining -= bytes.length;
                         done += bytes.length; progress.bytes(done);
                     }
@@ -136,10 +194,11 @@ public final class Transfer {
                 }
                 String expected = read(wire, "checksum").getString("sha256");
                 String actual = Paths.hex(hash.digest());
-                if (!actual.equals(expected)) throw new IOException("Checksum failed: " + path);
+                if (!actual.equals(expected)) { keepPartial = false; throw new IOException("Checksum failed: " + path); }
                 store.commit(i, path, partial, actual, row.optLong("modified"));
+                keepPartial = false;
                 send(wire, "verified"); finished++;
-            } finally { if (partial.exists()) partial.delete(); }
+            } finally { if (!keepPartial && partial.exists()) partial.delete(); }
         }
         read(wire, "done");
         send(wire, "done");

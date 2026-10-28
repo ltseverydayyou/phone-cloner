@@ -16,7 +16,7 @@ public final class AppState {
     public final ExecutorService work = Executors.newSingleThreadExecutor();
     public volatile String status = "Ready when you are", detail = "", error = "", code = "", transport = "Wi-Fi";
     public volatile boolean active, busy, receiving;
-    public volatile long done, total, started;
+    public volatile long done, total, started, reused;
     public volatile int finished, files;
     public volatile JSONArray pending;
     public volatile String sender = "";
@@ -114,8 +114,12 @@ public final class AppState {
             bytes += source.size;
             if (i++ < 400) rows.put(source.json(false));
         }
+        long elapsed = SystemClock.elapsedRealtime() - started;
+        long speed = started > 0 && elapsed > 0 ? (long)(Math.max(0, done - reused) * 1000d / elapsed) : 0;
+        long remaining = speed > 0 ? (long)Math.ceil(Math.max(0, total - done) / (double)speed) : -1;
         JSONObject out = new JSONObject().put("status", status).put("detail", detail).put("error", error)
             .put("active", active).put("busy", busy).put("receiving", receiving).put("code", code)
+            .put("speed", speed).put("remainingSeconds", remaining).put("reused", reused)
             .put("done", done).put("total", total).put("finished", finished).put("files", files)
             .put("transport", transport).put("queue", rows).put("count", items.size()).put("bytes", bytes)
             .put("skipped", skipped).put("notes", new JSONArray(notes)).put("sender", sender)
@@ -126,6 +130,7 @@ public final class AppState {
             .put("language", Words.language(ctx)).put("languageMode", ctx.getSharedPreferences("prefs", 0).getString("language", "auto"))
             .put("keepAwake", ctx.getSharedPreferences("prefs", 0).getBoolean("keepAwake", false))
             .put("animations", ctx.getSharedPreferences("prefs", 0).getBoolean("animations", true))
+            .put("bluetoothCompatibility", ctx.getSharedPreferences("prefs", 0).getBoolean("bluetoothCompatibility", false))
             .put("statusText", Words.message(ctx, status)).put("detailText", Words.message(ctx, detail))
             .put("errorText", error.isEmpty() ? "" : Words.text(ctx, Words.friendly(ctx, error)));
         if (pending != null) {

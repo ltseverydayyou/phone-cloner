@@ -52,7 +52,7 @@ public class ExperienceDeviceTest {
     @After public void cleanup() throws Exception {
         if (activity != null) inst.runOnMainSync(activity::finish);
         state.active = false; state.busy = false; state.clear();
-        prefs.edit().remove("language").remove("animations").remove("keepAwake").commit();
+        prefs.edit().remove("language").remove("animations").remove("keepAwake").remove("bluetoothCompatibility").commit();
     }
     @Test public void iconsRenderAdaptiveVectorAndInstalledApps() throws Exception {
         Drawable adaptive = new AdaptiveIconDrawable(new ColorDrawable(Color.RED), new ColorDrawable(Color.GREEN));
@@ -122,6 +122,23 @@ public class ExperienceDeviceTest {
             until(() -> !state.busy && state.sources().size() == 1);
         } finally { a.delete(); b.delete(); c.delete(); folder.delete(); }
     }
+    @Test public void googleUsesSystemScreensAndCompatibilityPreferenceIsIndependent() throws Exception {
+        Intent account = GoogleSupport.addAccount(), sync = GoogleSupport.sync(), picker = GoogleSupport.files();
+        assertEquals(android.provider.Settings.ACTION_ADD_ACCOUNT, account.getAction());
+        assertArrayEquals(new String[]{"com.google"}, account.getStringArrayExtra(android.provider.Settings.EXTRA_ACCOUNT_TYPES));
+        assertEquals(android.provider.Settings.ACTION_SYNC_SETTINGS, sync.getAction());
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.getAction());
+        assertFalse(picker.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, true));
+        assertTrue((picker.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0);
+        prefs.edit().putBoolean("keepAwake", false).putBoolean("bluetoothCompatibility", false).commit();
+        launch(new Intent());
+        js("nav('settings');preference('bluetoothCompatibility',true)");
+        until(() -> prefs.getBoolean("bluetoothCompatibility", false));
+        assertTrue(state.snapshot().getBoolean("bluetoothCompatibility"));
+        assertEquals("true", js("document.querySelector('[data-setting=bluetoothCompatibility]').checked"));
+        assertEquals("false", js("document.querySelector('[data-setting=keepAwake]').checked"));
+    }
+
     @Test public void screenAwakeIsOptionalAndClearsWhenStopped() throws Exception {
         launch(new Intent());
         state.active = true;

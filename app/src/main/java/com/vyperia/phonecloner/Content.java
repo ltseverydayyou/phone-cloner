@@ -204,7 +204,7 @@ public final class Content {
     private File exportFile(String prefix, String suffix) throws IOException {
         File dir = new File(ctx.getCacheDir(), "exports");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Could not create export folder");
-        if (dir.getUsableSpace() < 104857600) throw new IOException("Free at least 100 MB to prepare this export");
+        if (dir.getUsableSpace() < 16777216) throw new IOException("Free at least 16 MB to prepare this export");
         return File.createTempFile(Paths.name(prefix), suffix, dir);
     }
     private void copy(InputStream in, OutputStream out) throws IOException {

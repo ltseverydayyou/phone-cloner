@@ -120,6 +120,7 @@ public final class MainActivity extends Activity {
             case "install" -> "Preparing app install";
             case "save" -> "Saving file";
             case "restore" -> "Restoring app file";
+            case "cleanup" -> "Removing unfinished copies";
             default -> "Preparing your selection";
         };
         state.work.submit(() -> {
@@ -141,7 +142,7 @@ public final class MainActivity extends Activity {
         else { afterGrant = next; requestPermissions(missing.toArray(new String[0]), 41); }
     }
     private String[] bluetoothPermissions() {
-        return Build.VERSION.SDK_INT >= 31 ? new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE} : new String[0];
+        return Build.VERSION.SDK_INT >= 31 ? new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_SCAN} : new String[0];
     }
     private boolean storage() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
@@ -160,6 +161,7 @@ public final class MainActivity extends Activity {
             case "preferences":
                 if (args.has("keepAwake")) getSharedPreferences("prefs", 0).edit().putBoolean("keepAwake", args.getBoolean("keepAwake")).apply();
                 if (args.has("animations")) getSharedPreferences("prefs", 0).edit().putBoolean("animations", args.getBoolean("animations")).apply();
+                if (args.has("bluetoothCompatibility")) getSharedPreferences("prefs", 0).edit().putBoolean("bluetoothCompatibility", args.getBoolean("bluetoothCompatibility")).apply();
                 updateAwake(); reply("preferences", state.snapshot()); break;
             case "icons":
                 JSONArray wanted = args.getJSONArray("ids");
@@ -168,10 +170,25 @@ public final class MainActivity extends Activity {
                     catch (Exception ignored) { runOnUiThread(() -> reply("icons", new JSONObject())); }
                 }); break;
             case "files":
+            case "cloud":
                 if (!idle()) return;
-                Intent files = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                startActivityForResult(files, 10); break;
+                if ("cloud".equals(action)) Toast.makeText(this, text("Open the picker menu and choose Drive or another cloud provider."), Toast.LENGTH_LONG).show();
+                try { startActivityForResult(GoogleSupport.files(), 10); }
+                catch (ActivityNotFoundException unavailable) {
+                    startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 14);
+                } break;
+            case "googleAccount":
+                openAccountScreen(GoogleSupport.addAccount()); break;
+            case "googleSync":
+                openAccountScreen(GoogleSupport.sync()); break;
+            case "clearPartials":
+                if (!idle()) return;
+                new AlertDialog.Builder(this).setTitle(text("Remove unfinished copies?"))
+                    .setMessage(text("Only unfinished received copies are removed. Finished files and your originals are kept."))
+                    .setNegativeButton(text("Cancel"), null).setPositiveButton(text("Remove"), (d,w) -> background("cleanup", () -> {
+                        TransferStore.clearPartials(this); state.note("Unfinished copies removed"); return "true";
+                    })).show(); break;
             case "folder":
                 if (!idle()) return;
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), 11); break;
@@ -291,11 +308,20 @@ public final class MainActivity extends Activity {
                 try { startActivity(view); } catch (ActivityNotFoundException e) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(getContentResolver().getType(uri)).putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open or share file")); } break;
             case "save":
                 export = TransferStore.validReceived(this,args.getString("path"));
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,export.getName()),13); break;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(getContentResolver().getType(ShareProvider.uri(this, export))).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,export.getName()),13); break;
             case "restore": restorePrompt(args.getString("path")); break;
             case "dismiss": state.error = ""; break;
             case "exit": finish(); break;
             default: throw new IOException("Unknown action");
+        }
+    }
+    private void openAccountScreen(Intent intent) {
+        try { startActivity(intent); }
+        catch (ActivityNotFoundException | SecurityException error) {
+            try { startActivity(new Intent(Settings.ACTION_SYNC_SETTINGS)); }
+            catch (ActivityNotFoundException | SecurityException unavailable) {
+                state.error = "Account settings aren't available on this phone. Open Android Settings and add your Google account there.";
+            }
         }
     }
     private void openSettings(String action) {
@@ -309,7 +335,10 @@ public final class MainActivity extends Activity {
             List<BluetoothDevice> devices = new ArrayList<>(adapter.getBondedDevices());
             if (devices.isEmpty()) throw new IOException("Pair your phones in Bluetooth settings first.");
             String[] names = new String[devices.size()];
-            for (int i = 0; i < devices.size(); i++) names[i] = devices.get(i).getName();
+            for (int i = 0; i < devices.size(); i++) {
+                String name = devices.get(i).getName();
+                names[i] = name == null || name.trim().isEmpty() ? devices.get(i).getAddress() : name;
+            }
             new AlertDialog.Builder(this).setTitle(text("Choose the new phone")).setItems(names, (d,which) -> {
                 try { reply("device",new JSONObject().put("name",names[which]).put("address",devices.get(which).getAddress())); }
                 catch (Exception e) { state.fail(e); }
@@ -385,8 +414,8 @@ public final class MainActivity extends Activity {
             if (data.getClipData() != null) for(int i=0;i<data.getClipData().getItemCount();i++) uris.add(data.getClipData().getItemAt(i).getUri());
             else if (data.getData()!=null) uris.add(data.getData());
             for (Uri uri : uris) try { getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) {}
-            if (code == 10 || code == 11) background("selection",() -> {
-                Content content=new Content(this); for(Uri uri:uris) { if(code==11)content.tree(uri);else content.uri(uri,"Files/"); } content.finish(); return "true";
+            if (code == 10 || code == 11 || code == 14) background("selection",() -> {
+                Content content=new Content(this); for(Uri uri:uris) { if(code==11)content.tree(uri);else if(code==14)content.shared(uri);else content.uri(uri,"Files/"); } content.finish(); return "true";
             });
         } catch (Exception e) { state.fail(e); }
     }

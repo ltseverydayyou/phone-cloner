@@ -15,6 +15,18 @@ Get the signed APK from [Releases](https://gitlab.com/ltseverydayyou/phone-clone
 - **Add from another app:** select files in your gallery or file manager, tap **Share**, then choose **Vyperia Phone Cloner**. They join your selection; sharing alone never sends them. Shared files are copied into the app until you remove them or clear the selection.
 - **Share received files:** use **Share** in Received to send a file to another Android app.
 
+## Google accounts and cloud files
+
+Open **Settings → Google & cloud** to add a Google account through Android or open account sync. Google contacts and calendars return through the account's own sync settings; wait for contacts to finish syncing on the old phone before exporting them. Received contact files can still be imported into the account you choose in the Contacts app.
+
+**Cloud files** opens Android's file picker. Choose Drive or another installed documents provider from its menu. **Save** on a received file can save a copy to that provider. Cloud files may need internet access; direct phone-to-phone transfers still work offline. The app does not collect a Google password, copy sign-in tokens, or restore a Google device backup itself. Phones without Google services can keep using local transfers.
+
+## Bluetooth on older phones
+
+Bluetooth automatically tries a standard paired connection, then compatibility fallbacks. In **Settings → Connections**, enable **Try compatibility mode first** to prioritize the older-device connection. Update both phones and restart Receive to use the dedicated compatibility service. Pairing-code authentication and file encryption apply to every connection mode.
+
+Connection and handshake attempts have deadlines, Bluetooth uses smaller transfer records, and an idle connection is closed rather than waiting indefinitely. Keep the phones nearby. A Wi-Fi hotspot is usually faster and more reliable for large copies.
+
 ## Transfer options
 
 | What | How it works |
@@ -44,10 +56,11 @@ Transfers run in a foreground service with a visible Stop action. There is no bo
 
 ## If a transfer stops
 
-- Send the same selection again. Completed files are kept and skipped; the unfinished file starts again.
+- Send the same saved selection again. Completed files are checked and skipped. With version 1.1 or newer on both phones, an unfinished file continues from its saved position after both phones compare the partial file's checksum. A mismatched partial copy starts again safely; older app versions restart the unfinished file.
 - The receiving phone checks each file before marking it complete.
 - Files are encrypted while moving between your phones. Only accept requests you expect.
 - Existing files are kept. If you changed a received file, a retry keeps that changed copy and adds the received version.
+- Progress shows transfer speed, estimated time remaining, and reused bytes. Use **Settings → Unfinished transfers** to remove partial copies and free space; this leaves completed files and originals intact.
 
 With file access allowed, received files are in **Downloads → Vyperia Phone Cloner**. Otherwise they stay in the app's own folder. Use **Save** in Received to keep a separate copy before uninstalling.
 
@@ -75,7 +88,7 @@ To run the instrumented transfer tests on a connected Android device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Tests cover the encrypted channel, rejected keys, invalid records, path traversal, a real loopback file transfer, empty files, receive category selection, completed-file retries, corrupted-file recovery rejection without writes, shared-file imports, real app icons, language switching and the screen-awake setting. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
+Local protocol tests cover encrypted records, rejected keys, invalid records, path traversal, interrupted-file resume, corrupt partial-prefix recovery, old/new protocol compatibility, empty files, verified completed-file skips, checksum failures, preserving changed files, partial cleanup, connection fallbacks and stalled-socket deadlines. Instrumented tests also cover the foreground receiver, category selection, shared-file imports, real app icons, language switching, Google/settings intents, compatibility preferences and the screen-awake setting. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
 
 For a signed release, create an untracked `signing.properties`:
 
@@ -92,7 +105,7 @@ keyPassword=your-key-password
 
 Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.0.2` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
+CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.1.0` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
 
 ## References
 

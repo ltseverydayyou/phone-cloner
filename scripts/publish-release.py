@@ -32,8 +32,8 @@ payload = {
     'ref': os.environ['CI_COMMIT_SHA'],
     'description': notes,
     'assets': {'links': [
-        {'name': name, 'url': package + name, 'direct_asset_path': '/VyperiaPhoneCloner.apk', 'link_type': 'package'},
-        {'name': name + '.sha256', 'url': package + name + '.sha256', 'direct_asset_path': '/SHA256.txt', 'link_type': 'other'}
+        {'name': name, 'url': package + name, 'direct_asset_path': '/' + name, 'link_type': 'package'},
+        {'name': name + '.sha256', 'url': package + name + '.sha256', 'direct_asset_path': '/' + name + '.sha256', 'link_type': 'other'}
     ]}
 }
 endpoint = os.environ['CI_API_V4_URL'] + '/projects/' + os.environ['CI_PROJECT_ID'] + '/releases'
