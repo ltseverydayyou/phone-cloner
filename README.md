@@ -8,16 +8,18 @@ Get the signed APK from [Releases](https://gitlab.com/ltseverydayyou/phone-clone
 
 ## Make it yours
 
-- **English or Bulgarian:** starts in your phone's language (Bulgarian for BG, English for other languages). Tap the language button at the top to switch, or choose **Phone language** in Settings.
+- **English, Bulgarian or Greek:** starts in your phone's language when supported, with English as the fallback. Tap the language button at the top to cycle through the three languages, choose a language in Settings, or choose **Phone language** for automatic selection.
 - **Keep the screen on:** optional while sending or receiving with Phone Cloner open. The screen returns to normal when you stop.
-- **Animations:** subtle transitions; turn them off in Settings. Your phone's reduced motion setting is respected.
+- **Animations:** cinematic page entrances, staggered card reveals, tap feedback and a sliding navigation indicator. GitLab profile and project links use the official icon and a highlighted creator card. Turn animations off in Settings; your phone's reduced motion setting is respected. Decorative creator animations pause during transfers.
 - **Find things faster:** real app icons, app sorting by name or size, and searches for selected and received files.
 - **Add from another app:** select files in your gallery or file manager, tap **Share**, then choose **Vyperia Phone Cloner**. They join your selection; sharing alone never sends them. Shared files are copied into the app until you remove them or clear the selection.
 - **Share received files:** use **Share** in Received to send a file to another Android app.
 
-## Google accounts and cloud files
+## Google, microG and cloud files
 
-Open **Settings → Google & cloud** to add a Google account through Android or open account sync. Google contacts and calendars return through the account's own sync settings; wait for contacts to finish syncing on the old phone before exporting them. Received contact files can still be imported into the account you choose in the Contacts app.
+Open **Settings → Google / microG & cloud** to add an account through Android, open account sync or open the installed provider's settings. The app discovers registered Google and compatible microG account authenticators, including supported renamed forks. Only provider metadata is inspected; account names, passwords and sign-in tokens are not read. **All account types** opens Android's unfiltered chooser for custom providers.
+
+microG must include working account sign-in support. A helper, companion or other microG-related app alone may not provide Google accounts, contacts or calendar sync. These features depend on the installed provider and its configuration. Wait for contacts to finish syncing on the old phone before exporting them. On the new phone, sign in to sync them, or import received contact files into the account you choose in the Contacts app.
 
 **Cloud files** opens Android's file picker. Choose Drive or another installed documents provider from its menu. **Save** on a received file can save a copy to that provider. Cloud files may need internet access; direct phone-to-phone transfers still work offline. The app does not collect a Google password, copy sign-in tokens, or restore a Google device backup itself. Phones without Google services can keep using local transfers.
 
@@ -88,7 +90,7 @@ To run the instrumented transfer tests on a connected Android device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Local protocol tests cover encrypted records, rejected keys, invalid records, path traversal, interrupted-file resume, corrupt partial-prefix recovery, old/new protocol compatibility, empty files, verified completed-file skips, checksum failures, preserving changed files, partial cleanup, connection fallbacks and stalled-socket deadlines. Instrumented tests also cover the foreground receiver, category selection, shared-file imports, real app icons, language switching, Google/settings intents, compatibility preferences and the screen-awake setting. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
+Local protocol tests cover encrypted records, rejected keys, invalid records, path traversal, interrupted-file resume, corrupt partial-prefix recovery, old/new protocol compatibility, empty files, verified completed-file skips, checksum failures, preserving changed files, partial cleanup, connection fallbacks, stalled-socket deadlines, provider classification and complete Greek translation/placeholder coverage. Instrumented tests also cover the foreground receiver, category selection, shared-file imports, real app icons, three-language switching, Greek phone locales, Google/microG settings intents, compatibility preferences and the screen-awake setting. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
 
 For a signed release, create an untracked `signing.properties`:
 
@@ -105,9 +107,13 @@ keyPassword=your-key-password
 
 Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.1.0` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
+CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.2.0` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
 
 ## References
+
+- [Android account authenticator discovery](https://developer.android.com/reference/android/accounts/AccountManager#getAuthenticatorTypes())
+- [microG GmsCore](https://github.com/microg/GmsCore)
+- [Official GitLab logo source](https://gitlab.com/gitlab-org/gitlab-svgs/-/blob/main/illustrations/gitlab_logo.svg)
 
 - [Android Bluetooth RFCOMM connections](https://developer.android.com/develop/connectivity/bluetooth/connect-bluetooth-devices)
 - [Android all-files access and its limits](https://developer.android.com/training/data-storage/manage-all-files)

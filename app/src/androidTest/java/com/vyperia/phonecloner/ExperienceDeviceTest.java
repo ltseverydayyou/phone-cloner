@@ -80,6 +80,9 @@ public class ExperienceDeviceTest {
         assertEquals("bg", Words.language(bg)); assertEquals("Файлове", Words.text(bg, "Files"));
         config.setLocales(new LocaleList(Locale.JAPAN));
         assertEquals("en", Words.language(ctx.createConfigurationContext(config)));
+        config.setLocales(new LocaleList(Locale.forLanguageTag("el-GR")));
+        assertEquals("el", Words.language(ctx.createConfigurationContext(config)));
+        assertEquals("Ρυθμίσεις.", Words.text(ctx.createConfigurationContext(config), "Settings."));
         prefs.edit().putString("language", "en").commit();
         state.status = "Ready when you are";
         launch(new Intent());
@@ -87,6 +90,9 @@ public class ExperienceDeviceTest {
         until(() -> "bg".equals(Words.language(ctx)) && "\"bg\"".equals(js("document.documentElement.lang")));
         assertEquals("\"Настройки.\"", js("document.querySelector('#pane-settings h1').textContent"));
         assertEquals("Готово за прехвърляне", state.snapshot().getString("statusText"));
+        js("toggleLanguage()");
+        until(() -> "el".equals(Words.language(ctx)) && "\"Ρυθμίσεις.\"".equals(js("document.querySelector('#pane-settings h1').textContent")));
+        assertEquals("Επαφές", Words.text(ctx, "Contacts"));
         js("toggleLanguage()");
         until(() -> "en".equals(Words.language(ctx)) && "\"Settings.\"".equals(js("document.querySelector('#pane-settings h1').textContent")));
         js("preference('animations',false)");
@@ -123,9 +129,11 @@ public class ExperienceDeviceTest {
         } finally { a.delete(); b.delete(); c.delete(); folder.delete(); }
     }
     @Test public void googleUsesSystemScreensAndCompatibilityPreferenceIsIndependent() throws Exception {
-        Intent account = GoogleSupport.addAccount(), sync = GoogleSupport.sync(), picker = GoogleSupport.files();
+        Intent account = GoogleSupport.addAccount(ctx), sync = GoogleSupport.sync(ctx), picker = GoogleSupport.files();
         assertEquals(android.provider.Settings.ACTION_ADD_ACCOUNT, account.getAction());
-        assertArrayEquals(new String[]{"com.google"}, account.getStringArrayExtra(android.provider.Settings.EXTRA_ACCOUNT_TYPES));
+        Intent filtered = GoogleSupport.accountIntent(android.provider.Settings.ACTION_ADD_ACCOUNT, new String[]{"com.google", "app.revanced"});
+        assertArrayEquals(new String[]{"com.google", "app.revanced"}, filtered.getStringArrayExtra(android.provider.Settings.EXTRA_ACCOUNT_TYPES));
+        assertFalse(GoogleSupport.accountIntent(android.provider.Settings.ACTION_ADD_ACCOUNT, new String[0]).hasExtra(android.provider.Settings.EXTRA_ACCOUNT_TYPES));
         assertEquals(android.provider.Settings.ACTION_SYNC_SETTINGS, sync.getAction());
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.getAction());
         assertFalse(picker.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, true));

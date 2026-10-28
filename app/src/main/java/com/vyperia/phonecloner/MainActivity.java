@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
         shared(getIntent());
     }
     @Override protected void onResume() {
-        super.onResume(); maybeBind();
+        super.onResume(); maybeBind(); GoogleSupport.refresh(this);
         screen.removeCallbacks(awake); screen.post(awake);
         if (state != null && state.active && state.receiving && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)) TransferService.bluetooth(this);
     }
@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
         if (getSharedPreferences("prefs", 0).getBoolean("shizuku", false) && Privilege.granted()) Privilege.bind(getApplicationContext());
     }
     private final class Bridge {
-        @JavascriptInterface public String words() { return Words.all(MainActivity.this).toString(); }
+        @JavascriptInterface public String words() { return Words.catalog(MainActivity.this).toString(); }
         @JavascriptInterface public String state() {
             try { return state.snapshot().toString(); }
             catch (Exception e) { return "{}"; }
@@ -156,7 +156,7 @@ public final class MainActivity extends Activity {
             case "language":
                 String language = args.optString("value");
                 SharedPreferences.Editor prefs = getSharedPreferences("prefs", 0).edit();
-                if (language.equals("en") || language.equals("bg")) prefs.putString("language", language); else prefs.remove("language");
+                if (language.equals("en") || language.equals("bg") || language.equals("el")) prefs.putString("language", language); else prefs.remove("language");
                 prefs.apply(); reply("preferences", state.snapshot()); break;
             case "preferences":
                 if (args.has("keepAwake")) getSharedPreferences("prefs", 0).edit().putBoolean("keepAwake", args.getBoolean("keepAwake")).apply();
@@ -179,9 +179,13 @@ public final class MainActivity extends Activity {
                         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 14);
                 } break;
             case "googleAccount":
-                openAccountScreen(GoogleSupport.addAccount()); break;
+                openAccountScreen(GoogleSupport.addAccount(this)); break;
+            case "allAccounts":
+                openAccountScreen(GoogleSupport.allAccounts()); break;
+            case "accountProvider":
+                chooseAccountProvider(); break;
             case "googleSync":
-                openAccountScreen(GoogleSupport.sync()); break;
+                openAccountScreen(GoogleSupport.sync(this)); break;
             case "clearPartials":
                 if (!idle()) return;
                 new AlertDialog.Builder(this).setTitle(text("Remove unfinished copies?"))
@@ -315,12 +319,33 @@ public final class MainActivity extends Activity {
             default: throw new IOException("Unknown action");
         }
     }
+    private void chooseAccountProvider() {
+        LinkedHashMap<String, GoogleSupport.Provider> unique = new LinkedHashMap<>();
+        for (GoogleSupport.Provider provider : GoogleSupport.providers(this)) unique.put(provider.packageName, provider);
+        List<GoogleSupport.Provider> choices = new ArrayList<>(unique.values());
+        if (choices.isEmpty()) { openAccountScreen(GoogleSupport.allAccounts()); return; }
+        if (choices.size() == 1) { openProvider(choices.get(0)); return; }
+        String[] labels = new String[choices.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = choices.get(i).label;
+        new AlertDialog.Builder(this).setTitle(text("Choose account provider"))
+            .setItems(labels, (dialog, which) -> openProvider(choices.get(which)))
+            .setNegativeButton(text("Cancel"), null).show();
+    }
+    private void openProvider(GoogleSupport.Provider provider) {
+        try { startActivity(GoogleSupport.providerSettings(this, provider)); }
+        catch (ActivityNotFoundException | SecurityException error) {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + provider.packageName))); }
+            catch (ActivityNotFoundException | SecurityException unavailable) {
+                state.error = "Open your account provider from Android Settings.";
+            }
+        }
+    }
     private void openAccountScreen(Intent intent) {
         try { startActivity(intent); }
         catch (ActivityNotFoundException | SecurityException error) {
             try { startActivity(new Intent(Settings.ACTION_SYNC_SETTINGS)); }
             catch (ActivityNotFoundException | SecurityException unavailable) {
-                state.error = "Account settings aren't available on this phone. Open Android Settings and add your Google account there.";
+                state.error = "Account settings aren't available on this phone. Open Android Settings to add your Google or microG account.";
             }
         }
     }

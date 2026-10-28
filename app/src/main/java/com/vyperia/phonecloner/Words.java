@@ -8,26 +8,37 @@ import java.util.Locale;
 import java.util.regex.*;
 
 public final class Words {
-    private static JSONObject words;
+    private static JSONObject words, greek;
     public static String language(Context ctx) {
         String saved = ctx.getSharedPreferences("prefs", 0).getString("language", "");
-        if (saved.equals("bg") || saved.equals("en")) return saved;
-        Locale device = ctx.getResources().getConfiguration().getLocales().get(0);
-        return device.getLanguage().equals("bg") ? "bg" : "en";
+        if (saved.equals("bg") || saved.equals("en") || saved.equals("el")) return saved;
+        String device = ctx.getResources().getConfiguration().getLocales().get(0).getLanguage();
+        return device.equals("bg") || device.equals("el") ? device : "en";
+    }
+    private static JSONObject load(Context ctx, String file) {
+        try (InputStream in = ctx.getAssets().open(file); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] bytes = new byte[8192]; int n;
+            while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
+            return new JSONObject(out.toString(StandardCharsets.UTF_8.name()));
+        } catch (Exception error) { throw new IllegalStateException("Missing app translations", error); }
     }
     public static synchronized JSONObject all(Context ctx) {
-        if (words == null) {
-            try (InputStream in = ctx.getAssets().open("words.json"); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                byte[] bytes = new byte[8192]; int n;
-                while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
-                words = new JSONObject(out.toString(StandardCharsets.UTF_8.name()));
-            } catch (Exception e) { throw new IllegalStateException("Missing app translations", e); }
-        }
+        if (words == null) words = load(ctx, "words.json");
         return words;
+    }
+    private static synchronized JSONObject greek(Context ctx) {
+        if (greek == null) greek = load(ctx, "words-el.json");
+        return greek;
+    }
+    public static JSONObject catalog(Context ctx) {
+        try { return new JSONObject().put("bg", all(ctx)).put("el", greek(ctx)); }
+        catch (org.json.JSONException error) { throw new IllegalStateException("Missing app translations", error); }
     }
     public static String text(Context ctx, String value, Object... args) {
         String result = value;
-        if (language(ctx).equals("bg")) result = all(ctx).optString(value, value);
+        String language = language(ctx);
+        if (language.equals("bg")) result = all(ctx).optString(value, value);
+        else if (language.equals("el")) result = greek(ctx).optString(value, value);
         for (int i = 0; i < args.length; i++) result = result.replace("{" + i + "}", String.valueOf(args[i]));
         return result;
     }

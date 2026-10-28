@@ -127,6 +127,7 @@ public final class AppState {
             .put("storage", Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             .put("shizukuRunning", Privilege.running()).put("shizukuGranted", Privilege.granted()).put("shizukuReady", Privilege.get() != null)
             .put("shizukuEnabled", ctx.getSharedPreferences("prefs", 0).getBoolean("shizuku", false))
+            .put("accountProviders", GoogleSupport.providerNames(ctx))
             .put("language", Words.language(ctx)).put("languageMode", ctx.getSharedPreferences("prefs", 0).getString("language", "auto"))
             .put("keepAwake", ctx.getSharedPreferences("prefs", 0).getBoolean("keepAwake", false))
             .put("animations", ctx.getSharedPreferences("prefs", 0).getBoolean("animations", true))

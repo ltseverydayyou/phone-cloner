@@ -1,14 +1,12 @@
-## Vyperia Phone Cloner 1.1.0
+## Vyperia Phone Cloner 1.2.0
 
-- Bluetooth automatically tries compatibility connections for older devices. Settings can prioritize compatibility mode. Pairing-code authentication and encrypted file transfer remain enabled.
-- Smaller Bluetooth records, bounded connection/handshake attempts and stalled-connection recovery.
-- Interrupted files resume from a verified partial copy when both phones use version 1.1 or newer. A mismatched prefix restarts safely, completed files are checked before skipping, and changed destination files are preserved.
-- Transfer speed, estimated time remaining and reused-byte progress. Remove unfinished copies from Settings without removing completed files.
-- Google account sign-in and account-sync shortcuts open Android's own settings. Google passwords and sign-in sessions are not copied.
-- Choose Drive or another installed cloud provider in the Android file picker, and save received files there. Google contacts must be synced onto the old phone before exporting them, or synced after signing in on the new phone.
-- Older-WebView JavaScript fixes, a fallback for phones without the document picker, lower preparation-space requirements for small exports, Android 10 storage permission handling, and an internal-storage fallback when external app storage is unavailable.
-- English and Bulgarian for the new controls and messages.
+- Greek support for all 284 translated messages, alongside English and Bulgarian. Automatic phone-language selection and the language button support all three languages.
+- Discovers registered Google and compatible microG account providers, including supported renamed forks. Add accounts, open account sync and open provider settings through Android. An unfiltered **All account types** chooser supports custom providers.
+- Provider discovery reads authenticator metadata only. Passwords, account names and sign-in sessions are not copied. Account sign-in and contact/calendar sync depend on the installed provider; a microG helper or companion alone may not provide them.
+- Official GitLab icons and highlighted creator, profile and source/release links.
+- Cinematic page/title entrances, staggered card reveals, tap feedback and a smooth sliding navigation indicator. Motion stays responsive on narrow screens, respects reduced motion and the animation setting, and pauses decorative creator animations during transfers.
+- Preserves the encrypted Wi-Fi/Bluetooth transfer, older-phone compatibility options, verified partial-file resume and cloud document picker from 1.1.0.
 
-Android 8.0+ remains required. Install the update on both phones for partial-file resume and the dedicated Bluetooth compatibility service. Wi-Fi or a hotspot is recommended for large copies.
+Android 8.0+ remains required. Install the update on both phones for the latest experience.
 
-Verified with local protocol/fallback tests, Android lint, and APK builds. Physical Bluetooth interoperability still depends on both phones' hardware and firmware and should be checked on the intended devices.
+Verified with 21 local unit tests, Android lint, debug/release APK builds and compiled instrumentation tests. Browser checks cover all three languages, Greek screens at 320/393 pixels, provider actions, GitLab links, reduced motion and animation controls. Physical phone transfers and Google/microG sign-in were not exercised on a device in this release session.

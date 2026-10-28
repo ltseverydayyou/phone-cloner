@@ -1,16 +1,67 @@
 package com.vyperia.phonecloner;
 
+import android.accounts.AccountManager;
+import android.accounts.AuthenticatorDescription;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.provider.Settings;
+import org.json.JSONArray;
+import java.util.*;
 
-/** Account authentication and cloud access stay in Android's trusted system UI. */
 public final class GoogleSupport {
-    private GoogleSupport() {}
-    public static Intent addAccount() {
-        return new Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, new String[]{"com.google"});
+    public static final class Provider {
+        public final String type, packageName, label;
+        Provider(String type, String packageName, String label) {
+            this.type = type; this.packageName = packageName; this.label = label;
+        }
     }
-    public static Intent sync() {
-        return new Intent(Settings.ACTION_SYNC_SETTINGS).putExtra(Settings.EXTRA_ACCOUNT_TYPES, new String[]{"com.google"});
+    private static volatile List<Provider> cached;
+    private GoogleSupport() {}
+    public static synchronized void refresh(Context ctx) {
+        ArrayList<Provider> found = new ArrayList<>();
+        HashSet<String> seen = new HashSet<>();
+        PackageManager pm = ctx.getPackageManager();
+        try {
+            for (AuthenticatorDescription auth : AccountManager.get(ctx).getAuthenticatorTypes()) {
+                String label = auth.packageName;
+                try { label = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(auth.packageName, 0))); }
+                catch (PackageManager.NameNotFoundException | SecurityException ignored) {}
+                if (AccountProviderRules.matches(auth.type, auth.packageName, label) && seen.add(auth.type)) {
+                    found.add(new Provider(auth.type, auth.packageName, label));
+                }
+            }
+        } catch (RuntimeException ignored) {}
+        found.sort(Comparator.comparing(provider -> provider.label, String.CASE_INSENSITIVE_ORDER));
+        cached = Collections.unmodifiableList(found);
+    }
+    public static List<Provider> providers(Context ctx) {
+        if (cached == null) refresh(ctx);
+        return cached;
+    }
+    public static String[] accountTypes(Context ctx) {
+        List<Provider> values = providers(ctx);
+        String[] types = new String[values.size()];
+        for (int i = 0; i < types.length; i++) types[i] = values.get(i).type;
+        return types;
+    }
+    public static JSONArray providerNames(Context ctx) {
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (Provider provider : providers(ctx)) names.add(provider.label);
+        return new JSONArray(names);
+    }
+    static Intent accountIntent(String action, String[] types) {
+        Intent intent = new Intent(action);
+        if (types.length > 0) intent.putExtra(Settings.EXTRA_ACCOUNT_TYPES, types);
+        return intent;
+    }
+    public static Intent addAccount(Context ctx) { return accountIntent(Settings.ACTION_ADD_ACCOUNT, accountTypes(ctx)); }
+    public static Intent allAccounts() { return new Intent(Settings.ACTION_ADD_ACCOUNT); }
+    public static Intent sync(Context ctx) { return accountIntent(Settings.ACTION_SYNC_SETTINGS, accountTypes(ctx)); }
+    public static Intent providerSettings(Context ctx, Provider provider) {
+        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(provider.packageName);
+        return launch != null ? launch : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + provider.packageName));
     }
     public static Intent files() {
         return new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
