@@ -1,6 +1,6 @@
 # Vyperia Phone Cloner
 
-Move files, contacts and apps between Android phones with **[Vyperia Phone Cloner](https://gitlab.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
+Move files, contacts and apps between Android phones with **[Vyperia Phone Cloner](https://github.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
 
 ## Download
 

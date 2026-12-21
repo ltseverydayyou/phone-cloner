@@ -294,8 +294,8 @@ public final class MainActivity extends Activity {
                 if (!Privilege.running()) throw new IOException("Open Shizuku, start it, then tap Connect again.");
                 if (Privilege.granted()) maybeBind(); else Shizuku.requestPermission(43); break;
             case "shizukuSite": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))); break;
-            case "profile": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gitlab.com/ltseverydayyou"))); break;
-            case "project": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gitlab.com/ltseverydayyou/phone-cloner"))); break;
+            case "profile": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ltseverydayyou"))); break;
+            case "project": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ltseverydayyou/phone-cloner"))); break;
             case "received": background("received", () -> TransferStore.received(this)); break;
             case "share":
                 File sharing = TransferStore.validReceived(this, args.getString("path"));
