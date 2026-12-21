@@ -1,10 +1,10 @@
 # Vyperia Phone Cloner
 
-Move files, contacts and apps between Android phones with **[Vyperia Phone Cloner](https://gitlab.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
+Move files, contacts and apps between Android phones with **[Vyperia Phone Cloner](https://github.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
 
 ## Download
 
-Get the signed APK from [Releases](https://gitlab.com/ltseverydayyou/phone-cloner/-/releases). Install the same version on both Android phones. Android 8.0 or newer is required.
+Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-cloner/releases). Install the same version on both Android phones. Android 8.0 or newer is required.
 
 ## Make it yours
 
