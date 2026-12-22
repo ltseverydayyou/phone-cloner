@@ -1,7 +1,7 @@
 {
   "project": "ltseverydayyou/phone-cloner",
-  "commit": "2eb9fdca222da62f0b69d694138435b9a14f09c3",
+  "commit": "56df804c108564e7f6c2086dfa25c94d7f4e37f3",
   "ref": "main",
-  "publisher": "termux-github",
-  "deployed_at": "2026-12-21T17:19:34.107891+00:00"
+  "publisher": "windows-github",
+  "deployed_at": "2026-12-22T17:12:08.295702+00:00"
 }

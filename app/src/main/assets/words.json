@@ -98,7 +98,7 @@
   "Hotspot settings": "Точка за достъп",
   "For Bluetooth, pair your phones in Settings and allow Nearby devices access. Wi-Fi is usually faster.": "За Bluetooth сдвои телефоните в настройките и разреши достъп до устройства наблизо. Wi-Fi обикновено е по-бърз.",
   "Made by Vyperia. Move files and share apps between your phones.": "Създадено от Vyperia. Прехвърляй файлове и споделяй приложения между телефоните си.",
-  "Vyperia on GitLab ↗": "Vyperia в GitLab ↗",
+  "Vyperia on GitHub ↗": "Vyperia в GitHub ↗",
   "Project page ↗": "Страница на проекта ↗",
   "Main navigation": "Основна навигация",
   "Transfer": "Прехвърляне",
@@ -278,9 +278,9 @@
   "Open your account provider from Android Settings.": "Отворете доставчика си на профили от настройките на Android.",
   "Account settings aren't available on this phone. Open Android Settings to add your Google or microG account.": "Настройките за профили не са достъпни на този телефон. Отворете настройките на Android, за да добавите профил в Google или microG.",
   "Built by Vyperia": "Създадено от Vyperia",
-  "Find me on GitLab": "Намерете ме в GitLab",
+  "Find me on GitHub": "Намерете ме в GitHub",
   "Source code & releases": "Изходен код и версии",
-  "Open Vyperia's GitLab profile": "Отваряне на профила на Vyperia в GitLab",
-  "Open Phone Cloner on GitLab": "Отваряне на Phone Cloner в GitLab",
+  "Open Vyperia's GitHub profile": "Отваряне на профила на Vyperia в GitHub",
+  "Open Phone Cloner on GitHub": "Отваряне на Phone Cloner в GitHub",
   "Switch language": "Смяна на езика"
 }
