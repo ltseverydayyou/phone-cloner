@@ -10,7 +10,7 @@ Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-clone
 
 - **English, Bulgarian or Greek:** starts in your phone's language when supported, with English as the fallback. Tap the language button at the top to cycle through the three languages, choose a language in Settings, or choose **Phone language** for automatic selection.
 - **Keep the screen on:** optional while sending or receiving with Phone Cloner open. The screen returns to normal when you stop.
-- **Animations:** cinematic page entrances, staggered card reveals, tap feedback and a sliding navigation indicator. GitLab profile and project links use the official icon and a highlighted creator card. Turn animations off in Settings; your phone's reduced motion setting is respected. Decorative creator animations pause during transfers.
+- **Animations:** cinematic page entrances, staggered card reveals, tap feedback and a sliding navigation indicator. GitHub profile and project links use the project icon and a highlighted creator card. Turn animations off in Settings; your phone's reduced motion setting is respected. Decorative creator animations pause during transfers.
 - **Find things faster:** real app icons, app sorting by name or size, and searches for selected and received files.
 - **Add from another app:** select files in your gallery or file manager, tap **Share**, then choose **Vyperia Phone Cloner**. They join your selection; sharing alone never sends them. Shared files are copied into the app until you remove them or clear the selection.
 - **Share received files:** use **Share** in Received to send a file to another Android app.
@@ -107,13 +107,13 @@ keyPassword=your-key-password
 
 Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-CI verifies source builds and tests. A pipeline started on `main` with `PUBLISH_RELEASE=1` and `RELEASE_TAG=v1.2.0` publishes the signed APK and its checksum as a GitLab Release and creates its version tag. Signing keys are not required by the runner. Binary wrapper/release files are retained as base64 text for connector compatibility; the wrapper decodes itself on first use, and publishing decodes and verifies the APK before uploading it to the package registry.
+Use scripts/publish-release.py with RELEASE_TAG set to the signed build version. It verifies the APK checksum and publishes to GitHub Releases. The wrapper and signed builds are stored as base64 text.
 
 ## References
 
 - [Android account authenticator discovery](https://developer.android.com/reference/android/accounts/AccountManager#getAuthenticatorTypes())
 - [microG GmsCore](https://github.com/microg/GmsCore)
-- [Official GitLab logo source](https://gitlab.com/gitlab-org/gitlab-svgs/-/blob/main/illustrations/gitlab_logo.svg)
+- [Profile icon source](https://github.com/ltseverydayyou/ltseverydayyou.github.io/blob/main/images/GitHub.svg)
 
 - [Android Bluetooth RFCOMM connections](https://developer.android.com/develop/connectivity/bluetooth/connect-bluetooth-devices)
 - [Android all-files access and its limits](https://developer.android.com/training/data-storage/manage-all-files)

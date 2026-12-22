@@ -98,7 +98,7 @@
   "Hotspot settings": "Ρυθμίσεις σημείου πρόσβασης",
   "For Bluetooth, pair your phones in Settings and allow Nearby devices access. Wi-Fi is usually faster.": "Για Bluetooth, συζεύξτε τα τηλέφωνα στις Ρυθμίσεις και επιτρέψτε την πρόσβαση σε κοντινές συσκευές. Το Wi-Fi είναι συνήθως ταχύτερο.",
   "Made by Vyperia. Move files and share apps between your phones.": "Δημιουργήθηκε από τον Vyperia. Μεταφέρετε αρχεία και μοιραστείτε εφαρμογές μεταξύ των τηλεφώνων σας.",
-  "Vyperia on GitLab ↗": "Ο Vyperia στο GitLab ↗",
+  "Vyperia on GitHub ↗": "Ο Vyperia στο GitHub ↗",
   "Project page ↗": "Σελίδα έργου ↗",
   "Main navigation": "Κύρια πλοήγηση",
   "Transfer": "Μεταφορά",
@@ -278,9 +278,9 @@
   "Open your account provider from Android Settings.": "Ανοίξτε τον πάροχο λογαριασμών από τις Ρυθμίσεις Android.",
   "Account settings aren't available on this phone. Open Android Settings to add your Google or microG account.": "Οι ρυθμίσεις λογαριασμών δεν είναι διαθέσιμες σε αυτό το τηλέφωνο. Ανοίξτε τις Ρυθμίσεις Android για προσθήκη λογαριασμού Google ή microG.",
   "Built by Vyperia": "Δημιουργία του Vyperia",
-  "Find me on GitLab": "Βρείτε με στο GitLab",
+  "Find me on GitHub": "Βρείτε με στο GitHub",
   "Source code & releases": "Πηγαίος κώδικας και εκδόσεις",
-  "Open Vyperia's GitLab profile": "Άνοιγμα του προφίλ Vyperia στο GitLab",
-  "Open Phone Cloner on GitLab": "Άνοιγμα του Phone Cloner στο GitLab",
+  "Open Vyperia's GitHub profile": "Άνοιγμα του προφίλ Vyperia στο GitHub",
+  "Open Phone Cloner on GitHub": "Άνοιγμα του Phone Cloner στο GitHub",
   "Switch language": "Αλλαγή γλώσσας"
 }
