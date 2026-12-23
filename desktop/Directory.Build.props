@@ -1,0 +1,6 @@
+﻿<Project>
+  <PropertyGroup>
+    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">build/bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">build/obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>
