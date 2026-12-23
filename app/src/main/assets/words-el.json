@@ -318,5 +318,12 @@
   "Open Wi-Fi settings and connect to this network. Return here and tap Already connected.\n\nNetwork: {0}\nPassword: {1}": "Ανοίξτε τις ρυθμίσεις Wi-Fi και συνδεθείτε σε αυτό το δίκτυο. Επιστρέψτε εδώ και πατήστε Ήδη συνδεδεμένο.\n\nΔίκτυο: {0}\nΚωδικός: {1}",
   "Already connected": "Ήδη συνδεδεμένο",
   "Network: {0}": "Δίκτυο: {0}",
-  "Password: {0}": "Κωδικός: {0}"
+  "Password: {0}": "Κωδικός: {0}",
+  "Restore shared folders": "Επαναφορά κοινόχρηστων φακέλων",
+  "Restore received shared files?": "Επαναφορά ληφθέντων κοινόχρηστων αρχείων;",
+  "Copies verified received storage files back to their original folders. Existing files are never overwritten, and received copies are kept. Extra free space is required.": "Αντιγράφει τα επαληθευμένα αρχεία στους αρχικούς φακέλους τους. Τα υπάρχοντα αρχεία δεν αντικαθίστανται και τα ληφθέντα αντίγραφα διατηρούνται. Απαιτείται επιπλέον ελεύθερος χώρος.",
+  "Restore files": "Επαναφορά αρχείων",
+  "Restoring shared folders": "Επαναφορά κοινόχρηστων φακέλων",
+  "Restored {0}, already present {1}, skipped {2}, failed {3}.": "Επαναφέρθηκαν {0}, ήδη υπάρχουν {1}, παραλείφθηκαν {2}, απέτυχαν {3}.",
+  "Showing up to 2,000 files. Bulk restore includes all verified shared files.": "Εμφανίζονται έως 2.000 αρχεία. Η μαζική επαναφορά περιλαμβάνει όλα τα επαληθευμένα κοινόχρηστα αρχεία."
 }

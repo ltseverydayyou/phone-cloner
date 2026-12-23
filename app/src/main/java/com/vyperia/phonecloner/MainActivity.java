@@ -121,6 +121,7 @@ public final class MainActivity extends Activity {
             case "install" -> "Preparing app install";
             case "save" -> "Saving file";
             case "restore" -> "Restoring app file";
+            case "restoreStorage" -> "Restoring shared folders";
             case "cleanup" -> "Removing unfinished copies";
             default -> "Preparing your selection";
         };
@@ -322,6 +323,13 @@ public final class MainActivity extends Activity {
             case "profile": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ltseverydayyou"))); break;
             case "project": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ltseverydayyou/phone-cloner"))); break;
             case "received": background("received", () -> TransferStore.received(this)); break;
+            case "restoreStorage":
+                if (!idle() || !storage()) return;
+                new AlertDialog.Builder(this).setTitle(text("Restore received shared files?"))
+                    .setMessage(text("Copies verified received storage files back to their original folders. Existing files are never overwritten, and received copies are kept. Extra free space is required."))
+                    .setNegativeButton(text("Cancel"), null)
+                    .setPositiveButton(text("Restore files"), (d,w) -> background("restoreStorage", () -> StorageRestore.run(this))).show();
+                break;
             case "share":
                 File sharing = TransferStore.validReceived(this, args.getString("path"));
                 Uri sharedUri = ShareProvider.uri(this, sharing);

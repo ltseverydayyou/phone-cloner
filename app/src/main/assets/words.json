@@ -318,5 +318,12 @@
   "Open Wi-Fi settings and connect to this network. Return here and tap Already connected.\n\nNetwork: {0}\nPassword: {1}": "Отвори Wi-Fi настройките и се свържи с тази мрежа. Върни се тук и натисни Вече съм свързан.\n\nМрежа: {0}\nПарола: {1}",
   "Already connected": "Вече съм свързан",
   "Network: {0}": "Мрежа: {0}",
-  "Password: {0}": "Парола: {0}"
+  "Password: {0}": "Парола: {0}",
+  "Restore shared folders": "Възстанови споделените папки",
+  "Restore received shared files?": "Да се възстановят получените споделени файлове?",
+  "Copies verified received storage files back to their original folders. Existing files are never overwritten, and received copies are kept. Extra free space is required.": "Копира проверените получени файлове обратно в оригиналните им папки. Съществуващите файлове не се заменят, а получените копия се запазват. Нужно е допълнително свободно място.",
+  "Restore files": "Възстанови файловете",
+  "Restoring shared folders": "Възстановяване на споделените папки",
+  "Restored {0}, already present {1}, skipped {2}, failed {3}.": "Възстановени {0}, вече налични {1}, пропуснати {2}, неуспешни {3}.",
+  "Showing up to 2,000 files. Bulk restore includes all verified shared files.": "Показват се до 2000 файла. Общото възстановяване включва всички проверени споделени файлове."
 }

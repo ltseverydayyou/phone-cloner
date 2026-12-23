@@ -26,6 +26,8 @@ public final class AppState {
     private final ArrayDeque<String> notes = new ArrayDeque<>();
     private String batch = UUID.randomUUID().toString();
     private int skipped;
+    private JSONArray cachedQueue, pendingSource, cachedPending;
+    private long cachedBytes, cachedPendingBytes;
 
     public static synchronized AppState get(Context ctx) {
         if (instance == null) instance = new AppState(ctx.getApplicationContext());
@@ -91,6 +93,7 @@ public final class AppState {
         return row.mode.equals("file") && (row.from.startsWith(new File(ctx.getCacheDir(), "exports").getPath() + "/") || row.from.startsWith(new File(ctx.getFilesDir(), "shared").getPath() + "/"));
     }
     private void save() {
+        cachedQueue = null;
         try {
             JSONArray rows = new JSONArray();
             for (Source source : items.values()) rows.put(source.json(true));
@@ -108,12 +111,16 @@ public final class AppState {
         note(reason); error = Words.friendly(ctx, reason);
     }
     public synchronized JSONObject snapshot() throws Exception {
-        JSONArray rows = new JSONArray();
-        long bytes = 0;
-        int i = 0;
-        for (Source source : items.values()) {
-            bytes += source.size;
-            if (i++ < 400) rows.put(source.json(false));
+        // Selection is immutable while a transfer runs; avoid walking 50,000 entries
+        // and allocating hundreds of JSON objects on every progress refresh.
+        if (cachedQueue == null) {
+            JSONArray rows = new JSONArray();
+            long bytes = 0;int i = 0;
+            for (Source source : items.values()) {
+                bytes += source.size;
+                if (i++ < 400) rows.put(source.json(false));
+            }
+            cachedQueue = rows;cachedBytes = bytes;
         }
         long elapsed = SystemClock.elapsedRealtime() - started;
         long speed = started > 0 && elapsed > 0 ? (long)(Math.max(0, done - reused) * 1000d / elapsed) : 0;
@@ -123,7 +130,7 @@ public final class AppState {
             .put("directSsid", directSsid).put("directPassword", directPassword)
             .put("speed", speed).put("remainingSeconds", remaining).put("reused", reused)
             .put("done", done).put("total", total).put("finished", finished).put("files", files)
-            .put("transport", transport).put("queue", rows).put("count", items.size()).put("bytes", bytes)
+            .put("transport", transport).put("queue", cachedQueue).put("count", items.size()).put("bytes", cachedBytes)
             .put("skipped", skipped).put("notes", new JSONArray(notes)).put("sender", sender)
             .put("model", Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME)
             .put("storage", Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -136,16 +143,19 @@ public final class AppState {
             .put("bluetoothCompatibility", ctx.getSharedPreferences("prefs", 0).getBoolean("bluetoothCompatibility", false))
             .put("statusText", Words.message(ctx, status)).put("detailText", Words.message(ctx, detail))
             .put("errorText", error.isEmpty() ? "" : Words.text(ctx, Words.friendly(ctx, error)));
-        if (pending != null) {
-            JSONArray first = new JSONArray();
-            long pendingBytes = 0;
-            for (int n = 0; n < pending.length(); n++) {
-                JSONObject row = pending.getJSONObject(n);
-                pendingBytes += row.getLong("size");
-                if (n < 250) first.put(row);
+        JSONArray incoming = pending;
+        if (incoming != null) {
+            if (incoming != pendingSource) {
+                JSONArray first = new JSONArray();long bytes = 0;
+                for (int n = 0; n < incoming.length(); n++) {
+                    JSONObject row = incoming.getJSONObject(n);
+                    bytes += row.getLong("size");
+                    if (n < 250) first.put(row);
+                }
+                pendingSource=incoming;cachedPending=first;cachedPendingBytes=bytes;
             }
-            out.put("pending", first).put("pendingCount", pending.length()).put("pendingBytes", pendingBytes);
-        }
+            out.put("pending", cachedPending).put("pendingCount", incoming.length()).put("pendingBytes", cachedPendingBytes);
+        } else {pendingSource=null;cachedPending=null;}
         return out;
     }
 }
