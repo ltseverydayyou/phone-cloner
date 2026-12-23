@@ -33,7 +33,7 @@ internal sealed class MainForm:Form
     readonly FlowLayoutPanel controls=new(){FlowDirection=FlowDirection.LeftToRight,AutoSize=true,WrapContents=true,Dock=DockStyle.Fill};
     internal MainForm()
     {
-        Text="Vyperia Phone Cloner | Windows"; MinimumSize=new(800,710);ClientSize=new(960,760);StartPosition=FormStartPosition.CenterScreen;
+        Text="Vyperia Phone Cloner | Windows v1.0.0"; MinimumSize=new(800,710);ClientSize=new(960,760);StartPosition=FormStartPosition.CenterScreen;
         Font=new("Segoe UI",10);BackColor=Bg;ForeColor=Ink;AutoScaleMode=AutoScaleMode.Dpi;
         var top=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(28,20,28,20),ColumnCount=1,RowCount=4};
         top.RowStyles.Add(new(SizeType.Absolute,83));top.RowStyles.Add(new(SizeType.Percent,100));top.RowStyles.Add(new(SizeType.Absolute,96));top.RowStyles.Add(new(SizeType.Absolute,32));Controls.Add(top);

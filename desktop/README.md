@@ -1,4 +1,4 @@
-﻿# Vyperia Phone Cloner for Windows
+# Vyperia Phone Cloner for Windows 1.0.0
 
 A standalone Windows 10/11 x64 desktop companion for the Android and Android TV app. No account or internet service is required for file transfer. No admin rights needed. Windows Firewall may request permission for local network traffic; allow private networks only.
 
