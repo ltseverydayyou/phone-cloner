@@ -119,8 +119,9 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void act(String action, String data) {
             runOnUiThread(() -> {
-                try { dispatch(action, new JSONObject(data == null ? "{}" : data)); }
+                try { if ("send".equals(action)) state.error = ""; dispatch(action, new JSONObject(data == null ? "{}" : data)); }
                 catch (Exception e) { state.fail(e); }
+                finally { if ("send".equals(action)) try { reply("sendRequest", state.snapshot()); } catch (Exception ignored) {} }
             });
         }
     }
@@ -583,7 +584,7 @@ public final class MainActivity extends Activity {
         if (code == CHOOSE_SYSTEM_ACCOUNT) { accountChoiceResult(result, data); return; }
         if (result != RESULT_OK || data == null) return;
         try {
-            if (code == 12) { reply("code",JSONObject.quote(data.getStringExtra("code"))); return; }
+            if (code == 12) { state.error = ""; reply("code",JSONObject.quote(data.getStringExtra("code"))); return; }
             if (code == 13) {
                 File source = export; export = null; Uri dest = data.getData();
                 if (source != null && dest != null) background("save",() -> {
@@ -606,7 +607,7 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code,permissions,results);
         if (code != 41) return;
         Runnable next=afterGrant; afterGrant=null;
-        for(int result:results)if(result!=PackageManager.PERMISSION_GRANTED){state.note("Permission not allowed; you can continue with other transfer options");return;}
+        for(int result:results)if(result!=PackageManager.PERMISSION_GRANTED){state.error = "Permission not allowed; you can continue with other transfer options"; state.note(state.error);return;}
         if (next!=null)next.run();
     }
     @Override public void onBackPressed() {

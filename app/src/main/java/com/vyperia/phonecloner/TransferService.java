@@ -61,7 +61,7 @@ public final class TransferService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTICE, notification("Preparing transfer"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
             else startForeground(NOTICE, notification("Preparing transfer"));
-            state.active = true; state.error = ""; state.done = 0; state.total = 0; state.finished = 0; state.reused = 0; state.started = 0;
+            state.active = true; state.error = ""; state.done = 0; state.total = 0; state.files = 0; state.finished = 0; state.reused = 0; state.started = 0;
             PowerManager pm = getSystemService(PowerManager.class);
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhoneCloner:transfer");
             wake.acquire(2 * 60 * 60 * 1000L);
@@ -321,7 +321,7 @@ public final class TransferService extends Service {
                         if (stopped) throw new IOException("Transfer cancelled");
                     }
                 } else route = DirectWifi.matchingWifi(this, address);
-                Socket socket = null;
+                Socket socket = null; IOException connectionFailure = null;
                 List<InetAddress> destinations = direct != null ? DirectWifi.destinations(this, route, address) : Collections.singletonList(address);
                 if (direct != null) {
                     for (int i = 0; destinations.isEmpty() && i < 10 && !stopped; i++) {
@@ -332,16 +332,35 @@ public final class TransferService extends Service {
                 if (destinations.isEmpty()) throw new IOException("Direct Wi-Fi connection address unavailable");
                 for (InetAddress destination : destinations) {
                     if (stopped) throw new IOException("Transfer cancelled");
-                    Socket attempt = route == null ? new Socket() : route.getSocketFactory().createSocket();
-                    sockets.add(attempt);
+                    Socket attempt = null;
                     try {
+                        attempt = route == null ? new Socket() : route.getSocketFactory().createSocket();
+                        sockets.add(attempt);
                         attempt.connect(new InetSocketAddress(destination, uri.getPort()), direct == null ? 12000 : 4000);
                         socket = attempt; break;
                     } catch (IOException failed) {
+                        connectionFailure = failed;
+                        if (attempt != null) { sockets.remove(attempt); try { attempt.close(); } catch (IOException ignored) {} }
+                    }
+                }
+                // Only ordinary LAN codes can fall back to Android's default routing. The
+                // direct-hotspot route must stay on the explicitly selected network.
+                if (socket == null && direct == null && route != null && !stopped) {
+                    Socket attempt = new Socket();
+                    sockets.add(attempt);
+                    try {
+                        attempt.connect(new InetSocketAddress(address, uri.getPort()), 5000);
+                        socket = attempt;
+                    } catch (IOException failed) {
+                        connectionFailure = failed;
                         sockets.remove(attempt); try { attempt.close(); } catch (IOException ignored) {}
                     }
                 }
-                if (socket == null) throw new IOException("Could not connect to receiving phone");
+                if (socket == null) {
+                    if (connectionFailure instanceof ConnectException) throw new IOException("Receiver is not listening. Start receiving again and scan the new code.", connectionFailure);
+                    if (connectionFailure instanceof SocketTimeoutException) throw new IOException("Receiver did not respond. Check both devices are on the same network and try again.", connectionFailure);
+                    throw new IOException("Could not reach the receiver. Check both devices are on the same network and try again.", connectionFailure);
+                }
                 socket.setSoTimeout(360000); socket.setTcpNoDelay(true);
                 input = socket.getInputStream(); output = socket.getOutputStream(); state.transport = direct == null ? "Wi-Fi" : "Direct Wi-Fi";
             }

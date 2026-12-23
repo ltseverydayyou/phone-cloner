@@ -16,6 +16,7 @@ import org.json.*;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import java.io.*;
+import java.net.*;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.*;
@@ -175,6 +176,71 @@ public class ExperienceDeviceTest {
         assertEquals("\"transfer\"",js("current"));
         assertEquals("\"0 0 24 24\"", js("document.querySelector('#i-github').getAttribute('viewBox')"));
         assertEquals("0", js("document.querySelector('#i-github').querySelectorAll('circle').length"));
+    }
+
+    @Test public void sendButtonReportsErrorsAndSendsVerifiedFixture() throws Exception {
+        prefs.edit().putString("language", "en").putBoolean("animations", false).commit();
+        state.clear(); state.error = ""; state.status = "Ready when you are";
+        launch(new Intent());
+        until(() -> "true".equals(js("state.count===0")));
+        js("Cloner.result('code','vpc1://127.0.0.1:1234/test');$('sendBtn').click()");
+        assertEquals("true", js("$('sendFeedback').textContent.includes('Choose some files')"));
+        File fixture = new File(ctx.getCacheDir(), "send-ui-fixture-" + UUID.randomUUID());
+        byte[] expected = new byte[131071]; new Random(42).nextBytes(expected);
+        Files.write(fixture.toPath(), expected);
+        ExecutorService peer = Executors.newSingleThreadExecutor();
+        String id = null;
+        CountDownLatch awaitingApproval = new CountDownLatch(1), approve = new CountDownLatch(1);
+        byte[] secret = Wire.random(32);
+        String codeKey = android.util.Base64.encodeToString(secret, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        try {
+            state.add(Collections.singletonList(Content.fileSource(fixture, "Files/send-ui-fixture.bin", "file")), 0);
+            id = state.batch();
+            until(() -> "true".equals(js("state.count===1")));
+            js("$('pairCode').value='';$('sendBtn').click()");
+            assertEquals("true", js("$('sendFeedback').textContent.includes('Scan or paste')"));
+            int closedPort;
+            try (ServerSocket closed = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closedPort = closed.getLocalPort(); }
+            String invalidCode = "vpc1://127.0.0.1:" + closedPort + "/" + codeKey;
+            js("Cloner.result('code'," + JSONObject.quote(invalidCode) + ");$('sendBtn').click()");
+            until(() -> !state.active && !state.error.isEmpty()
+                    && "true".equals(js("!$('connectCard').classList.contains('hidden')&&!$('sendFeedback').classList.contains('hidden')&&!$('sendBtn').disabled&&$('sendFeedback').textContent.includes('Receiver')")));
+            try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+                server.setSoTimeout(15000);
+                Future<Integer> received = peer.submit(() -> {
+                    try (Socket socket = server.accept(); Wire wire = Wire.connect(socket.getInputStream(), socket.getOutputStream(), secret, false)) {
+                        socket.setSoTimeout(15000);
+                        return Transfer.receive(ctx, wire, (sender, rows) -> {
+                            assertEquals(1, rows.length()); assertEquals(expected.length, rows.getJSONObject(0).getLong("size"));
+                            awaitingApproval.countDown(); assertTrue(approve.await(15, TimeUnit.SECONDS));
+                            return Collections.singleton("file");
+                        }, new Transfer.Progress() {
+                            public void begin(long bytes, int files) {}
+                            public void file(String name, int complete) {}
+                            public void bytes(long count) {}
+                        });
+                    }
+                });
+                String code = "vpc1://127.0.0.1:" + server.getLocalPort() + "/" + codeKey;
+                js("Cloner.result('code'," + JSONObject.quote(code) + ");$('sendBtn').click()");
+                assertTrue(awaitingApproval.await(15, TimeUnit.SECONDS));
+                until(() -> "true".equals(js("!$('progressCard').classList.contains('hidden')&&$('progressTitle').textContent.includes('Waiting for receiver approval')")));
+                approve.countDown();
+                assertEquals(1, (int)received.get(15, TimeUnit.SECONDS));
+                until(() -> !state.active && "Sent 1 files".equals(state.status)
+                        && "true".equals(js("!$('progressCard').classList.contains('hidden')&&$('progressTitle').textContent.includes('Sent 1 files')")));
+                assertArrayEquals(expected, Files.readAllBytes(Paths.inside(new File(TransferStore.root(ctx), id), "Files/send-ui-fixture.bin").toPath()));
+            }
+        } finally {
+            approve.countDown(); ctx.stopService(new Intent(ctx, TransferService.class));
+            peer.shutdownNow(); fixture.delete();
+            if (id != null) {
+                File result = new File(TransferStore.root(ctx), id);
+                new File(result, "Files/send-ui-fixture.bin").delete(); new File(result, "Files").delete(); result.delete();
+                new File(ctx.getFilesDir(), "receipts/" + id + ".json").delete();
+            }
+            state.error = "";
+        }
     }
 
     @Test public void screenAwakeIsOptionalAndClearsWhenStopped() throws Exception {
