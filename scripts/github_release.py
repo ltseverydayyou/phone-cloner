@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 
-def publish_github(repo, tag, title, description, files):
+def publish_github(repo, tag, title, description, files, latest=None):
     def gh(*args):
         return subprocess.check_output(["gh", *args], text=True, encoding="utf-8").strip()
 
@@ -20,9 +20,10 @@ def publish_github(repo, tag, title, description, files):
         raise RuntimeError("Push the release commit first")
     entries = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
     release = next((r for page in entries for r in page if r["tag_name"] == tag), None)
+    latest_flag = [] if latest is None else ["--latest=" + str(latest).lower()]
     if release is None:
         gh("release", "create", tag, "-R", repo, "--draft", "--target", ref,
-           "--title", title, "--notes", description)
+           "--title", title, "--notes", description, *latest_flag)
     elif not release["draft"] and gh("api", f"repos/{repo}/commits/{tag}", "--jq", ".sha") != ref:
         raise RuntimeError("Use a new version for a different source commit")
     elif release["draft"] and release["target_commitish"] != ref:
@@ -43,5 +44,5 @@ def publish_github(repo, tag, title, description, files):
     if info["isDraft"]:
         if set(actual) != set(expected):
             raise RuntimeError("Review unexpected draft assets before publishing")
-        gh("release", "edit", tag, "-R", repo, "--draft=false")
+        gh("release", "edit", tag, "-R", repo, "--draft=false", *latest_flag)
     print(f"https://github.com/{repo}/releases/tag/{tag}")

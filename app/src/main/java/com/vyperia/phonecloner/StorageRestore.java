@@ -24,7 +24,7 @@ public final class StorageRestore {
     public static JSONObject run(Context ctx) throws Exception {
         File storage=Environment.getExternalStorageDirectory();
         Set<File> roots=new LinkedHashSet<>();
-        roots.add(new File(storage,"Download/Vyperia Phone Cloner").getCanonicalFile());
+        roots.add(new File(storage,DeviceCompat.publicDownloadPath()).getCanonicalFile());
         File ext=ctx.getExternalFilesDir(null);
         if(ext!=null)roots.add(new File(ext,"Received").getCanonicalFile());
         roots.add(new File(ctx.getFilesDir(),"Received").getCanonicalFile());

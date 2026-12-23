@@ -47,7 +47,7 @@ final class LocalPicker {
         }
         String relative=canonical.substring(base.length());
         for(String part:relative.split(java.util.regex.Pattern.quote(File.separator)))
-            if(part.startsWith(".")||part.equalsIgnoreCase("Android")||part.equals("Vyperia Phone Cloner"))return false;
+            if(part.startsWith(".")||part.equalsIgnoreCase("Android")||(part.equals("Vyperia Phone Cloner")||part.equals("Vyperia Phone Cloner TV")))return false;
         return true;
     }
     static boolean publicSelection(File storage,File candidate)throws IOException {

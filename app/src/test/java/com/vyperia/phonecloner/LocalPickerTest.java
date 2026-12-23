@@ -22,6 +22,7 @@ public class LocalPickerTest {
         assertFalse(LocalPicker.publicSelection(storage,new File(documents,"../../other")));
         assertFalse(LocalPicker.publicSelection(storage,new File(documents,"Android/data/foo")));
         assertFalse(LocalPicker.publicSelection(storage,new File(storage,"Download/Vyperia Phone Cloner/file")));
+        assertFalse(LocalPicker.publicSelection(storage,new File(storage,"Download/Vyperia Phone Cloner TV/file")));
         assertFalse(LocalPicker.publicSelection(storage,new File(storage.getParentFile(),"outside.txt")));
     }
     @Test public void rejectsSymbolicLinkEscapeWhereSupported()throws Exception{

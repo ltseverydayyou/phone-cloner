@@ -57,7 +57,7 @@ public final class TransferStore implements AutoCloseable {
     public static File root(Context ctx) {
         File external = Environment.getExternalStorageDirectory();
         boolean full = Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        return full ? new File(external, "Download/Vyperia Phone Cloner") : appRoot(ctx);
+        return full ? new File(external, DeviceCompat.publicDownloadPath()) : appRoot(ctx);
     }
     static boolean reserved(String path) { String lower = path.toLowerCase(Locale.ROOT); return lower.equals(PARTS) || lower.startsWith(PARTS + "/"); }
     public File target(String path) throws Exception {
@@ -140,7 +140,7 @@ public final class TransferStore implements AutoCloseable {
     }
     private static Set<File> roots(Context ctx) {
         return new LinkedHashSet<>(Arrays.asList(
-            new File(Environment.getExternalStorageDirectory(), "Download/Vyperia Phone Cloner"),
+            new File(Environment.getExternalStorageDirectory(), DeviceCompat.publicDownloadPath()),
             appRoot(ctx), new File(ctx.getFilesDir(), "Received")));
     }
     public static JSONArray received(Context ctx) throws Exception {

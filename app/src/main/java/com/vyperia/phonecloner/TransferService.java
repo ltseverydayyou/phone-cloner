@@ -75,7 +75,7 @@ public final class TransferService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, TransferService.class).setAction("stop"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, "transfers").setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("Vyperia Phone Cloner").setContentText(Words.message(this, text)).setContentIntent(open)
+            .setContentTitle(getString(R.string.app_name)).setContentText(Words.message(this, text)).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null, Words.text(this, "Stop"), stop).build());
         if (state.total > 0) builder.setProgress(1000, (int)Math.min(1000, state.done * 1000d / state.total), false);
         return builder.build();

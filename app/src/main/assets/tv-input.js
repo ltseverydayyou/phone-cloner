@@ -4,6 +4,12 @@
   var caps = {};
   try { caps=JSON.parse(window.Phone.deviceCapabilities()); } catch(e) { return; }
   window.DeviceCapabilities=caps;
+  if(caps.tvEdition) {
+    document.title='Vyperia Phone Cloner TV';
+    var brand=document.querySelector('.brand strong'), creator=document.querySelector('#creatorCard h2');
+    if(brand)brand.textContent='Phone Cloner TV';
+    if(creator)creator.textContent='Vyperia Phone Cloner TV';
+  }
   var body=document.body;
   if(caps.tv) body.classList.add('tv-mode');
   var css=document.createElement('style');

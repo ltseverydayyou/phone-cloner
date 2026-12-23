@@ -20,12 +20,12 @@ verify:
     - apt-get update -qq && apt-get install -y -qq python3 unzip
     - python3 scripts/setup-sdk.py
   script:
-    - ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+    - ./gradlew --no-daemon :app:testPhoneDebugUnitTest :app:testTvDebugUnitTest :app:lintPhoneDebug :app:lintTvDebug :app:assembleDebug :app:assembleDebugAndroidTest
   artifacts:
     when: always
     paths: [app/build/outputs/apk/, app/build/reports/]
     reports:
-      junit: app/build/test-results/testDebugUnitTest/*.xml
+      junit: [app/build/test-results/testPhoneDebugUnitTest/*.xml, app/build/test-results/testTvDebugUnitTest/*.xml]
     expire_in: 14 days
 
 publish-release:

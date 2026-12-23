@@ -101,15 +101,18 @@ To restore these files, install the matching app on the new phone, close it, the
 Use JDK 17, Android SDK platform 36 and Build Tools 36.0.0. Gradle Wrapper is included.
 
 ```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+./gradlew :app:testPhoneDebugUnitTest :app:testTvDebugUnitTest :app:lintPhoneDebug :app:lintTvDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-Development builds use `com.vyperia.phonecloner.debug` and a separate app label, so testing does not replace the signed release app.
+There are two Android editions, sharing the same transfer engine: phone (`com.vyperia.phonecloner`, 1.4.0, version code 7) and Android TV (`com.vyperia.phonecloner.tv`, 1.0.0, version code 1). The TV edition has a Leanback launcher and its own received-file directory. The phone edition retains its existing signing identity, app ID, data and download location.
+
+Development editions use `com.vyperia.phonecloner.debug` and `com.vyperia.phonecloner.tv.debug` with separate app labels, so testing does not replace a signed release app.
 
 To run the instrumented transfer tests on a connected Android device:
 
 ```sh
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:connectedPhoneDebugAndroidTest # connected phone
+./gradlew :app:connectedTvDebugAndroidTest    # connected Android TV
 ```
 
 Local protocol tests cover encrypted records, rejected keys, invalid records, path traversal, interrupted-file resume, corrupt partial-prefix recovery, old/new protocol compatibility, empty files, verified completed-file skips, checksum failures, preserving changed files, partial cleanup, connection fallbacks, stalled-socket deadlines, provider classification and complete Greek translation/placeholder coverage. Instrumented tests also cover the foreground receiver, category selection, shared-file imports, real app icons, three-language switching, Greek phone locales, Google/microG settings intents, compatibility preferences and the screen-awake setting. Physical Bluetooth and cross-device compatibility should also be tested on the intended phones.
@@ -124,12 +127,12 @@ keyPassword=your-key-password
 ```
 
 ```sh
-./gradlew :app:assembleRelease
+./gradlew :app:assemblePhoneRelease :app:assembleTvRelease
 ```
 
 Keep the signing key and passwords outside git and preserve a private backup. Updates must use the same signing identity. Without signing settings, the release task produces an unsigned build; debug builds use a debug identity.
 
-Use scripts/publish-release.py with RELEASE_TAG set to the signed build version. It verifies the APK checksum and publishes to GitHub Releases. The wrapper and signed builds are stored as base64 text.
+Use scripts/publish-release.py with RELEASE_TAG set to `v1.4.0` for the phone or `tv-v1.0.0` for Android TV. It verifies the APK checksum and publishes to GitHub Releases without marking the TV edition as the latest phone release. The wrapper and signed builds are stored as base64 text.
 
 ## References
 

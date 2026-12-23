@@ -15,8 +15,22 @@ android {
         targetSdk 36
         versionCode 7
         versionName '1.4.0'
-        resValue 'string', 'app_name', 'Vyperia Phone Cloner'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    flavorDimensions += 'platform'
+    productFlavors {
+        phone {
+            dimension 'platform'
+            applicationId 'com.vyperia.phonecloner'
+            versionCode 7
+            versionName '1.4.0'
+        }
+        tv {
+            dimension 'platform'
+            applicationId 'com.vyperia.phonecloner.tv'
+            versionCode 1
+            versionName '1.0.0'
+        }
     }
     signingConfigs {
         release {
@@ -32,8 +46,7 @@ android {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-debug'
-            resValue 'string', 'app_name', 'Vyperia Phone Cloner (Dev)'
-        }
+            }
         release {
             minifyEnabled false
             if (signing.getProperty('storeFile')) signingConfig signingConfigs.release

@@ -133,7 +133,7 @@ public final class AppState {
             .put("done", done).put("total", total).put("finished", finished).put("files", files)
             .put("transport", transport).put("queue", cachedQueue).put("count", items.size()).put("bytes", cachedBytes)
             .put("skipped", skipped).put("notes", new JSONArray(notes)).put("sender", sender)
-            .put("model", Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME)
+            .put("model", Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME).put("tvEdition", DeviceCompat.tvEdition())
             .put("storage", Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             .put("shizukuRunning", Privilege.running()).put("shizukuGranted", Privilege.granted()).put("shizukuReady", Privilege.get() != null)
             .put("shizukuEnabled", ctx.getSharedPreferences("prefs", 0).getBoolean("shizuku", false))
