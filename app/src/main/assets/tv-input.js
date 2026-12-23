@@ -7,7 +7,7 @@
   var body=document.body;
   if(caps.tv) body.classList.add('tv-mode');
   var css=document.createElement('style');
-  css.textContent='.cap-hidden{display:none!important}.tv-mode .remote-focus{outline:3px solid #97c4ff!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(73,147,255,.2)!important}';
+  css.textContent='.cap-hidden{display:none!important}.tv-mode .remote-focus{outline:3px solid #97c4ff!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(73,147,255,.2)!important;scroll-margin-top:70px;scroll-margin-bottom:90px}';
   document.head.appendChild(css);
   function hide(selector){ var list=document.querySelectorAll(selector);for(var i=0;i<list.length;i++)list[i].classList.add('cap-hidden'); }
   if(!caps.camera) hide('[onclick="act(\'scan\')"]');
@@ -61,12 +61,27 @@
     connectWasVisible=c;
     if(!visible(focused))focus(initial());
   }
+  function activePane(){return document.querySelector('.pane.active');}
   function move(direction){
     maintain();
     if(!focused)return;
     var rect=focused.getBoundingClientRect(), x=(rect.left+rect.right)/2, y=(rect.top+rect.bottom)/2;
     var horizontal=direction==='left'||direction==='right', sign=direction==='left'||direction==='up'?-1:1;
+    var onNav=!!focused.closest('.nav'), pane=activePane(), inPane=!!(pane&&pane.contains(focused));
     var all=candidates(), best=null, bestScore=Infinity;
+    if(onNav){
+      if(horizontal)all=candidates(focused.closest('.nav'));
+      else if(direction==='up'&&pane){
+        // Enter the active page before considering sticky brand controls. On TV
+        // narrow right-aligned rows should remain reachable from any nav tab.
+        var first=candidates(pane).filter(function(el){var b=el.getBoundingClientRect();return b.bottom>60&&b.top<window.innerHeight-78;})[0]||candidates(pane)[0];
+        if(first){focus(first);return;}
+      } else return;
+    }
+    if(inPane&&!horizontal){
+      var page=candidates(pane).filter(function(el){if(el===focused)return false;var b=el.getBoundingClientRect();return sign*((b.top+b.bottom)/2-y)>2;});
+      if(page.length)all=page;
+    }
     for(var i=0;i<all.length;i++){
       var el=all[i];if(el===focused)continue;
       var b=el.getBoundingClientRect(),dx=(b.left+b.right)/2-x,dy=(b.top+b.bottom)/2-y;
@@ -93,7 +108,12 @@
       Phone.act('tvSelect',JSON.stringify({id:focused.id,labels:labels,values:values,
           selected:focused.selectedIndex,title:focused.getAttribute('aria-label')||'Choose'}));return;
     }
-    focused.click();setTimeout(maintain,30);
+    var navTab=!!focused.closest('.nav');
+    focused.click();
+    setTimeout(function(){
+      if(navTab){var p=activePane(), first=p&&candidates(p)[0];if(first)focus(first);}
+      maintain();
+    },60);
   }
   window.ClonerRemote={
     key:function(key){if(key==='select')select();else move(key);},
