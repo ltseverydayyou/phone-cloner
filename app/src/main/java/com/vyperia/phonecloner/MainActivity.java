@@ -213,6 +213,7 @@ public final class MainActivity extends Activity {
                     })).show(); break;
             case "folder":
                 if (!idle()) return;
+                if (tv) { localPicker(true); break; }
                 try { startActivityForResult(DeviceCompat.folder(), 11); }
                 catch (ActivityNotFoundException | SecurityException unavailable) { localPicker(true); }
                 break;
@@ -372,6 +373,7 @@ public final class MainActivity extends Activity {
                 break;
             case "save":
                 export = TransferStore.validReceived(this,args.getString("path"));
+                if (tv) { File source=export; export=null; saveLocal(source); break; }
                 try { startActivityForResult(DeviceCompat.save(getContentResolver().getType(ShareProvider.uri(this, export)), export.getName()),13); }
                 catch (ActivityNotFoundException | SecurityException unavailable) { File source=export; export=null; saveLocal(source); }
                 break;
@@ -465,6 +467,8 @@ public final class MainActivity extends Activity {
     }
     private void openFiles(boolean cloud) {
         if (!idle()) return;
+        // Some TV firmware advertises a document picker but starts only a stub toast.
+        if (tv) { if (cloud) deviceNotice(R.string.local_picker_cloud_unavailable); else localPicker(false); return; }
         if (cloud) Toast.makeText(this, text("Open the picker menu and choose Drive or another cloud provider."), Toast.LENGTH_LONG).show();
         try { startActivityForResult(GoogleSupport.files(), 10); }
         catch (ActivityNotFoundException | SecurityException unavailable) {

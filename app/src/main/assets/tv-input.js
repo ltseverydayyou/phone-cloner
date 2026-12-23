@@ -15,8 +15,14 @@
     hide('#methodBt,#btHint,[onclick="act(\'bluetooth\')"],[onclick="act(\'discoverable\')"],[data-setting="bluetoothCompatibility"]');
   }
   if(!caps.directWifi) hide('#receiveDirectBtn,[onclick^="act(\'directJoin\'"]');
-  if(!caps.contacts) hide('[onclick="act(\'contacts\')"]');
-  if(!caps.cloudPicker) hide('[onclick="act(\'cloud\')"]');
+  if(!caps.contacts) {
+    var contact=document.querySelector('[onclick="act(\'contacts\')"]');
+    if(contact){var row=contact.closest('.choose');(row||contact).classList.add('cap-hidden');}
+  }
+  if(!caps.cloudPicker) {
+    var cloud=document.querySelector('[onclick="act(\'cloud\')"]');
+    if(cloud){var row=cloud.closest('.choose');(row||cloud).classList.add('cap-hidden');}
+  }
   if(!caps.tv) return;
   var normal=document.getElementById('receiveBtn'), direct=document.getElementById('receiveDirectBtn');
   if(normal&&direct){normal.classList.remove('ghost');normal.classList.add('primary');direct.classList.remove('primary');direct.classList.add('ghost');

@@ -46,7 +46,7 @@ final class DeviceCompat {
         return new JSONObject().put("tv", tv(context)).put("camera", camera(context))
             .put("bluetooth", bluetooth(context)).put("directWifi", wifi(context))
             .put("filePicker", handles(context,GoogleSupport.files()) || handles(context,getContent()))
-            .put("cloudPicker",handles(context,GoogleSupport.files()))
+            .put("cloudPicker",!tv(context) && handles(context,GoogleSupport.files()))
             .put("folderPicker", handles(context,folder()))
             .put("contacts", !tv(context))
             .put("sdk", Build.VERSION.SDK_INT);
