@@ -200,12 +200,12 @@ public class ExperienceDeviceTest {
             js("$('pairCode').value='';$('sendBtn').click()");
             assertEquals("true", js("$('sendFeedback').textContent.includes('Scan or paste')"));
             int closedPort;
-            try (ServerSocket closed = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closedPort = closed.getLocalPort(); }
+            try (ServerSocket closed = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) { closedPort = closed.getLocalPort(); }
             String invalidCode = "vpc1://127.0.0.1:" + closedPort + "/" + codeKey;
             js("Cloner.result('code'," + JSONObject.quote(invalidCode) + ");$('sendBtn').click()");
             until(() -> !state.active && !state.error.isEmpty()
                     && "true".equals(js("!$('connectCard').classList.contains('hidden')&&!$('sendFeedback').classList.contains('hidden')&&!$('sendBtn').disabled&&$('sendFeedback').textContent.includes('Receiver')")));
-            try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
                 server.setSoTimeout(15000);
                 Future<Integer> received = peer.submit(() -> {
                     try (Socket socket = server.accept(); Wire wire = Wire.connect(socket.getInputStream(), socket.getOutputStream(), secret, false)) {
@@ -223,7 +223,7 @@ public class ExperienceDeviceTest {
                 });
                 String code = "vpc1://127.0.0.1:" + server.getLocalPort() + "/" + codeKey;
                 js("Cloner.result('code'," + JSONObject.quote(code) + ");$('sendBtn').click()");
-                assertTrue(awaitingApproval.await(15, TimeUnit.SECONDS));
+                assertTrue("Sender status: " + state.status + " / " + state.error, awaitingApproval.await(15, TimeUnit.SECONDS));
                 until(() -> "true".equals(js("!$('progressCard').classList.contains('hidden')&&$('progressTitle').textContent.includes('Waiting for receiver approval')")));
                 approve.countDown();
                 assertEquals(1, (int)received.get(15, TimeUnit.SECONDS));
