@@ -17,7 +17,7 @@ Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-clone
 
 ## Google, microG and cloud files
 
-Open **Settings → Google / microG & cloud** to add an account through Android, open account sync or open the installed provider's settings. The app discovers registered Google and compatible microG account authenticators, including supported renamed forks. Only provider metadata is inspected; account names, passwords and sign-in tokens are not read. **All account types** opens Android's unfiltered chooser for custom providers.
+Open **Settings → Google / microG & cloud → Use existing account** to open Android's native account chooser (including Google and compatible microG accounts). After selection, choose **Cloud files** or **Account sync**. The document provider manages its own login and account selection; choose the same account there if asked. This is not a Google OAuth login or Google device-backup restore. No Google password, account name or sign-in token is read, retained or transferred. Only the selected provider type is checked. **Add Google / microG account** and **All account types** remain available for adding a new account through Android.
 
 microG must include working account sign-in support. A helper, companion or other microG-related app alone may not provide Google accounts, contacts or calendar sync. These features depend on the installed provider and its configuration. Wait for contacts to finish syncing on the old phone before exporting them. On the new phone, sign in to sync them, or import received contact files into the account you choose in the Contacts app.
 
@@ -113,7 +113,7 @@ Use scripts/publish-release.py with RELEASE_TAG set to the signed build version.
 
 - [Android account authenticator discovery](https://developer.android.com/reference/android/accounts/AccountManager#getAuthenticatorTypes())
 - [microG GmsCore](https://github.com/microg/GmsCore)
-- [Profile icon source](https://github.com/ltseverydayyou/ltseverydayyou.github.io/blob/main/images/GitHub.svg)
+- [GitHub mark (Primer Octicons)](https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg)
 
 - [Android Bluetooth RFCOMM connections](https://developer.android.com/develop/connectivity/bluetooth/connect-bluetooth-devices)
 - [Android all-files access and its limits](https://developer.android.com/training/data-storage/manage-all-files)

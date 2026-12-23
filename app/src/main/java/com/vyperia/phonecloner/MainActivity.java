@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private Runnable afterGrant;
     private File export;
     private boolean showShared;
+    private static final int CHOOSE_SYSTEM_ACCOUNT = 54;
     private final Handler screen = new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService icons = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final Runnable awake = new Runnable() {
@@ -171,13 +172,9 @@ public final class MainActivity extends Activity {
                 }); break;
             case "files":
             case "cloud":
-                if (!idle()) return;
-                if ("cloud".equals(action)) Toast.makeText(this, text("Open the picker menu and choose Drive or another cloud provider."), Toast.LENGTH_LONG).show();
-                try { startActivityForResult(GoogleSupport.files(), 10); }
-                catch (ActivityNotFoundException unavailable) {
-                    startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
-                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 14);
-                } break;
+                openFiles("cloud".equals(action)); break;
+            case "existingAccount":
+                chooseExistingAccount(); break;
             case "googleAccount":
                 openAccountScreen(GoogleSupport.addAccount(this)); break;
             case "allAccounts":
@@ -319,6 +316,41 @@ public final class MainActivity extends Activity {
             default: throw new IOException("Unknown action");
         }
     }
+    private void openFiles(boolean cloud) {
+        if (!idle()) return;
+        if (cloud) Toast.makeText(this, text("Open the picker menu and choose Drive or another cloud provider."), Toast.LENGTH_LONG).show();
+        try { startActivityForResult(GoogleSupport.files(), 10); }
+        catch (ActivityNotFoundException unavailable) {
+            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 14);
+        }
+    }
+    private void chooseExistingAccount() {
+        GoogleSupport.refresh(this);
+        if (GoogleSupport.accountTypes(this).length == 0) {
+            state.error = "No compatible account provider is available. Add an account in Android Settings, or choose cloud files directly.";
+            return;
+        }
+        try {
+            startActivityForResult(GoogleSupport.chooseAccount(this, text("Choose an existing Google or microG account in Android.")), CHOOSE_SYSTEM_ACCOUNT);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            state.error = "Android account chooser is unavailable. Use Android Settings or choose cloud files directly.";
+        }
+    }
+    private void accountChoiceResult(int result, Intent data) {
+        if (result != RESULT_OK) return;
+        // Don't read KEY_ACCOUNT_NAME or credentials; only check the provider type.
+        GoogleSupport.refresh(this);
+        if (data == null || !GoogleSupport.selectedProvider(this, data.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE))) {
+            state.error = "An account was not selected. You can still choose cloud files or open account settings.";
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(text("Account selected"))
+            .setMessage(text("Android selected your account. Choose a cloud file or open Android sync. Choose the same account inside the provider when needed. No password, token or account name is stored by Phone Cloner."))
+            .setPositiveButton(text("Choose cloud files"), (d, w) -> openFiles(true))
+            .setNeutralButton(text("Account sync"), (d, w) -> openAccountScreen(GoogleSupport.sync(this)))
+            .setNegativeButton(text("Cancel"), null).show();
+    }
     private void chooseAccountProvider() {
         LinkedHashMap<String, GoogleSupport.Provider> unique = new LinkedHashMap<>();
         for (GoogleSupport.Provider provider : GoogleSupport.providers(this)) unique.put(provider.packageName, provider);
@@ -423,6 +455,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); shared(intent); }
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
+        if (code == CHOOSE_SYSTEM_ACCOUNT) { accountChoiceResult(result, data); return; }
         if (result != RESULT_OK || data == null) return;
         try {
             if (code == 12) { reply("code",JSONObject.quote(data.getStringExtra("code"))); return; }

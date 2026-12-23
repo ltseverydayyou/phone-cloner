@@ -58,6 +58,20 @@ public final class GoogleSupport {
     }
     public static Intent addAccount(Context ctx) { return accountIntent(Settings.ACTION_ADD_ACCOUNT, accountTypes(ctx)); }
     public static Intent allAccounts() { return new Intent(Settings.ACTION_ADD_ACCOUNT); }
+    // Ask Android to display existing accounts. No enumeration, password prompts,
+    // requested auth token type, or Google OAuth client credentials in this app.
+    static Intent chooseAccountIntent(String[] types, String explanation) {
+        if (types.length == 0) throw new IllegalArgumentException("No compatible account provider");
+        return AccountManager.newChooseAccountIntent(null, null, types, explanation, null, null, null);
+    }
+    public static Intent chooseAccount(Context ctx, String explanation) {
+        return chooseAccountIntent(accountTypes(ctx), explanation);
+    }
+    public static boolean selectedProvider(Context ctx, String type) {
+        if (type == null) return false;
+        for (String supported : accountTypes(ctx)) if (type.equals(supported)) return true;
+        return false;
+    }
     public static Intent sync(Context ctx) { return accountIntent(Settings.ACTION_SYNC_SETTINGS, accountTypes(ctx)); }
     public static Intent providerSettings(Context ctx, Provider provider) {
         Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(provider.packageName);

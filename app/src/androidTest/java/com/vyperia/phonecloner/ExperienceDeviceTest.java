@@ -147,6 +147,23 @@ public class ExperienceDeviceTest {
         assertEquals("false", js("document.querySelector('[data-setting=keepAwake]').checked"));
     }
 
+    @Test public void existingAccountUsesNativeChooserWithoutTokenRequest() throws Exception {
+        String[] types = {"com.google", "app.revanced"};
+        Intent picker = GoogleSupport.chooseAccountIntent(types, "Choose account");
+        assertArrayEquals(types, picker.getStringArrayExtra("allowableAccountTypes"));
+        assertNull(picker.getStringExtra("authTokenType"));
+        assertNull(picker.getStringExtra(android.accounts.AccountManager.KEY_AUTHTOKEN));
+        try {
+            GoogleSupport.chooseAccountIntent(new String[0], "Choose account");
+            fail("Missing providers must not fall through to an unfiltered chooser");
+        } catch (IllegalArgumentException expected) {}
+        assertFalse(GoogleSupport.selectedProvider(ctx, null));
+        launch(new Intent());
+        assertEquals("true", js("!!document.querySelector('#existingAccountBtn')"));
+        assertEquals("\"0 0 24 24\"", js("document.querySelector('#i-github').getAttribute('viewBox')"));
+        assertEquals("0", js("document.querySelector('#i-github').querySelectorAll('circle').length"));
+    }
+
     @Test public void screenAwakeIsOptionalAndClearsWhenStopped() throws Exception {
         launch(new Intent());
         state.active = true;
