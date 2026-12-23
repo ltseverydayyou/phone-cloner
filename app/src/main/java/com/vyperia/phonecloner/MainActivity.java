@@ -145,6 +145,15 @@ public final class MainActivity extends Activity {
     private String[] bluetoothPermissions() {
         return Build.VERSION.SDK_INT >= 31 ? new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_SCAN} : new String[0];
     }
+    private void showDirectJoin(String code, DirectWifi.Credentials credentials) {
+        new AlertDialog.Builder(this).setTitle(text("Join the direct hotspot"))
+            .setMessage(text("Open Wi-Fi settings and connect to this network. Return here and tap Already connected.\n\nNetwork: {0}\nPassword: {1}", credentials.ssid, credentials.password))
+            .setNegativeButton(text("Cancel"), null)
+            .setNeutralButton(text("Wi-Fi settings"), (d,w) -> openSettings(Settings.ACTION_WIFI_SETTINGS))
+            .setPositiveButton(text("Already connected"), (d,w) -> {
+                if (idle()) ask(DirectWifi.permissions(), () -> { if (idle()) TransferService.start(this, "sendDirectManual", code, null); });
+            }).show();
+    }
     private boolean storage() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
             state.error = "Allow file access in Settings to add all files. You can also use Choose files or Choose folder.";
@@ -238,12 +247,26 @@ public final class MainActivity extends Activity {
                 if (!idle()) return;
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 45);
                 TransferService.start(this, "receive", null, null); break;
+            case "receiveDirect":
+                if (!idle()) return;
+                ask(DirectWifi.permissions(), () -> { if (idle()) TransferService.start(this, "receiveDirect", null, null); }); break;
             case "send":
                 if (!idle()) return;
                 if (state.sources().isEmpty()) throw new IOException("Choose some files or apps first.");
                 String code = args.getString("code"), device = args.optString("device");
                 if (!device.isEmpty() && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) throw new IOException("Allow Nearby devices access in Settings first.");
-                TransferService.start(this, "send", code, device); break;
+                DirectWifi.Credentials direct = device.isEmpty() ? DirectWifi.Credentials.read(Uri.parse(code.trim())) : null;
+                if (direct == null) TransferService.start(this, "send", code, device);
+                else if (Build.VERSION.SDK_INT < 29) showDirectJoin(code, direct);
+                else ask(DirectWifi.permissions(), () -> { if (idle()) TransferService.start(this, "send", code, device); });
+                break;
+            case "directJoin":
+                if (!idle()) return;
+                if (state.sources().isEmpty()) throw new IOException("Choose some files or apps first.");
+                String joinCode = args.getString("code");
+                DirectWifi.Credentials credentials = DirectWifi.Credentials.read(Uri.parse(joinCode.trim()));
+                if (credentials == null) throw new IOException("Scan the direct Wi-Fi receiver code first");
+                showDirectJoin(joinCode, credentials); break;
             case "stop":
                 state.status = "Stopped"; state.detail = "Files already received have been kept.";
                 stopService(new Intent(this, TransferService.class)); break;
@@ -256,7 +279,12 @@ public final class MainActivity extends Activity {
             case "decline": if (state.decision != null) { state.accepted = null; state.decision.countDown(); } break;
             case "scan": startActivityForResult(new Intent(this, ScanActivity.class), 12); break;
             case "copy":
-                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Phone Cloner pairing code", state.code));
+                if (state.code.isEmpty()) break;
+                ClipData pairingClip = ClipData.newPlainText("Phone Cloner pairing code", state.code);
+                android.os.PersistableBundle sensitive = new android.os.PersistableBundle();
+                sensitive.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                pairingClip.getDescription().setExtras(sensitive);
+                getSystemService(ClipboardManager.class).setPrimaryClip(pairingClip);
                 Toast.makeText(this, text("Pairing code copied"), Toast.LENGTH_SHORT).show(); break;
             case "qr":
                 String text = state.code;

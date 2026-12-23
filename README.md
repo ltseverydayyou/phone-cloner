@@ -54,6 +54,8 @@ This is not an Android system image or an account-cloning tool. Standard Android
 
 For Bluetooth, pair the phones in Android's Bluetooth settings, allow Nearby devices access, and then start Receive. The sender selects **Bluetooth**, scans/pastes the same pairing code, chooses the paired receiving phone and sends. Both phones need this app. The app uses Bluetooth Classic RFCOMM directly; it does not rely on Google Play Services or a cloud server. Wi-Fi is preferable for large copies.
 
+Update the app on both phones to use direct mode. For a router-free connection, tap **Direct Wi-Fi (fast)** on the receiving phone. Android creates a temporary local-only hotspot and the QR code includes its one-time connection details. Scan it on the sending phone and approve Android's Wi-Fi prompt; then send the files as normal. On older phones, use **Join direct hotspot manually** to open Wi-Fi settings and join using the details shown in the receiver. Android may temporarily switch the Wi-Fi network. The app binds only the transfer socket to the selected local network and releases the hotspot or request on Stop. Wi-Fi and Bluetooth continue to use authenticated encrypted transfers. If an OEM disallows local-only hotspot mode or another hotspot is running, shared Wi-Fi remains available.
+
 Transfers run in a foreground service with a visible Stop action. There is no boot receiver or unattended receiver. Receiving codes are temporary and expire after an idle period. Changing Wi-Fi/hotspot while receiving requires restarting Receive.
 
 ## If a transfer stops

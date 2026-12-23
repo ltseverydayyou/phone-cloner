@@ -15,6 +15,7 @@ public final class AppState {
     private final LinkedHashMap<String, Source> items = new LinkedHashMap<>();
     public final ExecutorService work = Executors.newSingleThreadExecutor();
     public volatile String status = "Ready when you are", detail = "", error = "", code = "", transport = "Wi-Fi";
+    public volatile String directSsid = "", directPassword = "";
     public volatile boolean active, busy, receiving;
     public volatile long done, total, started, reused;
     public volatile int finished, files;
@@ -119,6 +120,7 @@ public final class AppState {
         long remaining = speed > 0 ? (long)Math.ceil(Math.max(0, total - done) / (double)speed) : -1;
         JSONObject out = new JSONObject().put("status", status).put("detail", detail).put("error", error)
             .put("active", active).put("busy", busy).put("receiving", receiving).put("code", code)
+            .put("directSsid", directSsid).put("directPassword", directPassword)
             .put("speed", speed).put("remainingSeconds", remaining).put("reused", reused)
             .put("done", done).put("total", total).put("finished", finished).put("files", files)
             .put("transport", transport).put("queue", rows).put("count", items.size()).put("bytes", bytes)

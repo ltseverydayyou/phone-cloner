@@ -5,6 +5,7 @@ import android.bluetooth.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
+import android.net.Network;
 import android.os.*;
 import android.util.Base64;
 import org.json.*;
@@ -28,6 +29,8 @@ public final class TransferService extends Service {
     private PowerManager.WakeLock wake;
     private byte[] secret;
     private volatile boolean stopped;
+    private volatile DirectWifi.Host directHost;
+    private volatile DirectWifi.Join directJoin;
     private int failures;
     private long noticeAt;
 
@@ -62,8 +65,9 @@ public final class TransferService extends Service {
             PowerManager pm = getSystemService(PowerManager.class);
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhoneCloner:transfer");
             wake.acquire(2 * 60 * 60 * 1000L);
-            if ("receive".equals(intent.getAction())) io.submit(this::receive);
-            else io.submit(() -> send(intent.getStringExtra("code"), intent.getStringExtra("device")));
+            if ("receive".equals(intent.getAction()) || "receiveDirect".equals(intent.getAction()))
+                io.submit(() -> receive("receiveDirect".equals(intent.getAction())));
+            else io.submit(() -> send(intent.getStringExtra("code"), intent.getStringExtra("device"), "sendDirectManual".equals(intent.getAction())));
         } catch (Exception e) { state.fail(e); stopSelf(); }
         return START_NOT_STICKY;
     }
@@ -113,7 +117,7 @@ public final class TransferService extends Service {
         }
         return ips;
     }
-    private void receive() {
+    private void receive(boolean direct) {
         state.receiving = true;
         try {
             secret = Wire.random(32);
@@ -121,9 +125,44 @@ public final class TransferService extends Service {
             listener.setReuseAddress(true); listener.bind(new InetSocketAddress(0)); sockets.add(listener);
             List<String> ips = addresses();
             String host = ips.isEmpty() ? "127.0.0.1" : ips.get(0);
-            state.code = "vpc1://" + host + ":" + listener.getLocalPort() + "/" + Base64.encodeToString(secret, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            DirectWifi.Credentials hotspot = null;
+            if (direct) {
+                state.status = "Starting direct Wi-Fi";
+                state.detail = "Creating a private hotspot for this transfer.";
+                DirectWifi.Host request = new DirectWifi.Host(() -> {
+                    if (!stopped) { state.status = "Direct Wi-Fi stopped"; state.detail = "Start receiving again or use shared Wi-Fi."; main.post(this::stopSelf); }
+                });
+                directHost = request;
+                try {
+                    request.start(this, new Handler(Looper.getMainLooper()));
+                    hotspot = request.await();
+                    // A local-only hotspot is a new interface. Avoid advertising the existing
+                    // Wi-Fi station address. If an OEM hides the AP interface, the sender
+                    // obtains its DHCP server/gateway from the requested local Wi-Fi network.
+                    host = "127.0.0.1";
+                    for (int i = 0; i < 12 && !stopped; i++) {
+                        List<String> current = addresses();
+                        current.removeAll(ips);
+                        if (!current.isEmpty()) { host = current.get(0); break; }
+                        Thread.sleep(250);
+                    }
+                    if (stopped) return;
+                    state.directSsid = hotspot.ssid; state.directPassword = hotspot.password;
+                    state.transport = "Direct Wi-Fi";
+                } catch (Exception unavailable) {
+                    request.close(); directHost = null; hotspot = null;
+                    if (stopped) return;
+                    state.note("Direct Wi-Fi could not start; using shared Wi-Fi");
+                    state.error = "Direct Wi-Fi could not start; using shared Wi-Fi";
+                    ips = addresses(); host = ips.isEmpty() ? "127.0.0.1" : ips.get(0);
+                    state.transport = "Wi-Fi";
+                }
+            } else state.transport = "Wi-Fi";
+            Uri code = Uri.parse("vpc1://" + host + ":" + listener.getLocalPort() + "/" + Base64.encodeToString(secret, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING));
+            state.code = (hotspot == null ? code : hotspot.attach(code)).toString();
             state.status = "Ready to receive";
-            state.detail = ips.isEmpty() ? "Use Bluetooth, or connect to Wi-Fi and restart Receive" : "Scan the QR on your other phone, or copy the pairing code";
+            state.detail = hotspot != null ? "Scan the QR and approve the direct Wi-Fi connection on the old phone."
+                    : ips.isEmpty() ? "Use Bluetooth, or connect to Wi-Fi and restart Receive" : "Scan the QR on your other phone, or copy the pairing code";
             io.submit(this::receiveBluetooth);
             main.postDelayed(this::expire, 30 * 60 * 1000L);
             while (!stopped) {
@@ -135,7 +174,7 @@ public final class TransferService extends Service {
                         try {
                             Wire wire = Wire.connect(socket.getInputStream(), socket.getOutputStream(), secret, false);
                             socket.setSoTimeout(360000);
-                            receiveFrom(wire, "Wi-Fi", null);
+                            receiveFrom(wire, directHost != null ? "Direct Wi-Fi" : "Wi-Fi", null);
                         } finally { transferring.set(false); }
                     } catch (Exception e) { receiveError(e); }
                     finally { sockets.remove(socket); try { socket.close(); } catch (IOException ignored) {} }
@@ -194,7 +233,7 @@ public final class TransferService extends Service {
                     CountDownLatch decision = new CountDownLatch(1);
                     state.decision = decision; state.sender = sender; state.pending = rows;
                     state.status = "Review incoming files"; state.detail = "Accept or decline on this phone.";
-                    noticeAt = 0; notice("Incoming files · tap to review");
+                    noticeAt = 0; notice("Incoming files Р’В· tap to review");
                     try {
                         if (!decision.await(5, TimeUnit.MINUTES)) throw new IOException("Receive request expired");
                         return state.accepted == null ? null : new HashSet<>(state.accepted);
@@ -213,7 +252,7 @@ public final class TransferService extends Service {
         if (stopped) return;
         state.fail(e); state.status = "Ready to receive"; state.pending = null;
         if ("Pairing code does not match".equals(e.getMessage()) && ++failures >= 8) {
-            state.status = "Pairing attempts exceeded · restart Receive"; main.post(this::stopSelf);
+            state.status = "Pairing attempts exceeded Р’В· restart Receive"; main.post(this::stopSelf);
         }
     }
     private BluetoothSocket connectBluetooth(String address) throws Exception {
@@ -243,7 +282,7 @@ public final class TransferService extends Service {
             @Override public void discard(BluetoothSocket socket) { sockets.remove(socket); }
         }, 3, 20000, deadlines, () -> stopped);
     }
-    private void send(String code, String device) {
+    private void send(String code, String device, boolean manuallyJoined) {
         state.receiving = false;
         state.status = "Connecting to receiving phone";
         state.detail = "Keep Phone Cloner open on the new phone.";
@@ -264,10 +303,46 @@ public final class TransferService extends Service {
                 String host = uri.getHost();
                 InetAddress address = InetAddress.getByName(host);
                 if (!address.isSiteLocalAddress() && !address.isLoopbackAddress() && !address.isLinkLocalAddress()) throw new IOException("Only local device addresses are supported");
-                Socket socket = new Socket(); sockets.add(socket);
-                socket.connect(new InetSocketAddress(address, uri.getPort()), 12000);
+                DirectWifi.Credentials direct = DirectWifi.Credentials.read(uri);
+                Network route = null;
+                if (direct != null) {
+                    state.transport = "Direct Wi-Fi";
+                    state.status = "Joining direct Wi-Fi";
+                    state.detail = "Approve the Android Wi-Fi connection prompt.";
+                    route = DirectWifi.existingWifi(this, direct);
+                    if (route == null && (manuallyJoined || Build.VERSION.SDK_INT < 29)) {
+                        route = DirectWifi.matchingWifi(this, address);
+                        if (route == null) throw new IOException("Join the direct hotspot in Wi-Fi settings first");
+                    }
+                    if (route == null) {
+                        DirectWifi.Join join = new DirectWifi.Join(this); directJoin = join;
+                        join.start(direct); route = join.await();
+                        if (stopped) throw new IOException("Transfer cancelled");
+                    }
+                } else route = DirectWifi.matchingWifi(this, address);
+                Socket socket = null;
+                List<InetAddress> destinations = direct != null ? DirectWifi.destinations(this, route, address) : Collections.singletonList(address);
+                if (direct != null) {
+                    for (int i = 0; destinations.isEmpty() && i < 10 && !stopped; i++) {
+                        Thread.sleep(250);
+                        destinations = DirectWifi.destinations(this, route, address);
+                    }
+                }
+                if (destinations.isEmpty()) throw new IOException("Direct Wi-Fi connection address unavailable");
+                for (InetAddress destination : destinations) {
+                    if (stopped) throw new IOException("Transfer cancelled");
+                    Socket attempt = route == null ? new Socket() : route.getSocketFactory().createSocket();
+                    sockets.add(attempt);
+                    try {
+                        attempt.connect(new InetSocketAddress(destination, uri.getPort()), direct == null ? 12000 : 4000);
+                        socket = attempt; break;
+                    } catch (IOException failed) {
+                        sockets.remove(attempt); try { attempt.close(); } catch (IOException ignored) {}
+                    }
+                }
+                if (socket == null) throw new IOException("Could not connect to receiving phone");
                 socket.setSoTimeout(360000); socket.setTcpNoDelay(true);
-                input = socket.getInputStream(); output = socket.getOutputStream(); state.transport = "Wi-Fi";
+                input = socket.getInputStream(); output = socket.getOutputStream(); state.transport = direct == null ? "Wi-Fi" : "Direct Wi-Fi";
             }
             try (IdleTimeout timeout = bluetoothTimeout; Wire wire = Wire.connect(input, output, key, true)) {
                 if (timeout != null) timeout.timeout(6 * 60 * 1000L);
@@ -280,6 +355,7 @@ public final class TransferService extends Service {
             if (!stopped) { state.fail(error); state.status = "Transfer interrupted"; state.detail = "Your finished files are safe. Send the same selection again to continue."; }
         } finally {
             if (key != null) Arrays.fill(key, (byte)0);
+            if (directJoin != null) directJoin.close();
             main.post(this::stopSelf);
         }
     }
@@ -289,8 +365,11 @@ public final class TransferService extends Service {
         if (state != null) {
             if (state.decision != null) state.decision.countDown();
             state.active = false; state.receiving = false; state.code = ""; state.pending = null;
+            state.directSsid = ""; state.directPassword = "";
         }
         for (Closeable socket : sockets) try { socket.close(); } catch (Exception ignored) {}
+        if (directJoin != null) directJoin.close();
+        if (directHost != null) directHost.close();
         sockets.clear(); io.shutdownNow(); deadlines.shutdownNow();
         if (secret != null) Arrays.fill(secret, (byte)0);
         if (wake != null && wake.isHeld()) wake.release();
