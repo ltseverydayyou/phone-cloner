@@ -312,6 +312,7 @@ public final class TransferService extends Service {
                     route = DirectWifi.existingWifi(this, direct);
                     if (route == null && (manuallyJoined || Build.VERSION.SDK_INT < 29)) {
                         route = DirectWifi.matchingWifi(this, address);
+                        if (route == null && manuallyJoined) route = DirectWifi.singleWifiAfterManualJoin(this);
                         if (route == null) throw new IOException("Join the direct hotspot in Wi-Fi settings first");
                     }
                     if (route == null) {

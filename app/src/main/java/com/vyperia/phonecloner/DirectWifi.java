@@ -187,6 +187,21 @@ final class DirectWifi {
         } catch (RuntimeException ignored) {}
         return null;
     }
+    static Network singleWifiAfterManualJoin(Context ctx) {
+        ConnectivityManager manager = ctx.getSystemService(ConnectivityManager.class);
+        if (manager == null) return null;
+        Network only = null;
+        try {
+            for (Network network : manager.getAllNetworks()) {
+                NetworkCapabilities cap = manager.getNetworkCapabilities(network);
+                if (cap == null || !cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+                if (only != null && !only.equals(network)) return null;
+                only = network;
+            }
+        } catch (RuntimeException unavailable) { return null; }
+        return only;
+    }
     static Network matchingWifi(Context ctx, InetAddress address) {
         if (!privatePeer(address)) return null;
         ConnectivityManager manager = ctx.getSystemService(ConnectivityManager.class);

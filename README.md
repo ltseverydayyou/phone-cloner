@@ -15,6 +15,10 @@ Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-clone
 - **Add from another app:** select files in your gallery or file manager, tap **Share**, then choose **Vyperia Phone Cloner**. They join your selection; sharing alone never sends them. Shared files are copied into the app until you remove them or clear the selection.
 - **Share received files:** use **Share** in Received to send a file to another Android app.
 
+## Restoring shared folders
+
+After a transfer finishes, stop receiving and open **Received → Restore shared folders**. With shared-storage access enabled, this copies verified files from the transferred Storage folder into original locations such as DCIM, Pictures, Music, Download and Documents. Existing files are never overwritten, identical files are skipped, and the received copies are kept. Extra free space is required; protected Android/data and Android/obb are excluded from this operation.
+
 ## Google, microG and cloud files
 
 Open **Settings → Google / microG & cloud → Use existing account** to open Android's native account chooser (including Google and compatible microG accounts). After selection, choose **Cloud files** or **Account sync**. The document provider manages its own login and account selection; choose the same account there if asked. This is not a Google OAuth login or Google device-backup restore. No Google password, account name or sign-in token is read, retained or transferred. Only the selected provider type is checked. **Add Google / microG account** and **All account types** remain available for adding a new account through Android.
