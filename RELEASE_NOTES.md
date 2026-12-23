@@ -1,9 +1,9 @@
-## Vyperia Phone Cloner 1.4.0
+## Android 1.4.0, Android TV 1.0.0 and Windows 1.0.0
 
 - Redesigned animated, responsive transfer UI with original device illustrations, clearer actions, focus indicators, reduced-motion support and Bulgarian/Greek/English localization.
 - Simplified optional Google/microG account selection: Android's native chooser handles choosing or adding an account and returns directly to Phone Cloner. No automatic account sync or cloud file picker opens afterward.
-- Android TV launcher and D-pad navigation, local file-picker/export fallback, and hardware capability checks. Android 8.0+ remains supported.
-- Standalone Windows 10/11 x64 app: local QR pairing, bidirectional encrypted file/folder transfer, preview/approval, progress, checksum verification and collision-safe destinations. Windows does not currently support Bluetooth or partial-file resume.
+- New Android TV 1.0.0 edition with its own package, launcher and D-pad navigation, local file-picker/export fallback, and hardware capability checks. Android 8.0+ remains supported.
+- New standalone Windows 1.0.0 app for Windows 10/11 x64: local QR pairing, bidirectional encrypted file/folder transfer, preview/approval, progress, checksum verification and collision-safe destinations. Windows does not currently support Bluetooth or partial-file resume.
 - Android direct Wi-Fi and Bluetooth improvements, authenticated resumable transfers and verified shared-folder restoration carried forward from 1.3.0.
 
 No Google credentials, private app sign-in sessions, or system images are copied. Platform permissions and application-specific migration options still apply.

@@ -1,10 +1,16 @@
 # Vyperia Phone Cloner
 
-Move files, contacts and apps between Android phones and TVs; exchange ordinary files with Windows with **[Vyperia Phone Cloner](https://github.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
+Move files, contacts and apps between Android devices, and exchange files with Windows using **[Vyperia Phone Cloner](https://github.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
 
 ## Download
 
-Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-cloner/releases). Install the Android APK on phones or Android TV boxes running Android 8.0 or newer. The standalone [Windows companion](desktop/README.md) runs on Windows 10/11 x64 (no .NET installation needed).
+| Platform | Release | Requirements |
+| --- | --- | --- |
+| Android phones and tablets | [v1.4.0](https://github.com/ltseverydayyou/phone-cloner/releases/tag/v1.4.0) | Android 8.0+ |
+| Android TV | [v1.0.0](https://github.com/ltseverydayyou/phone-cloner/releases/tag/tv-v1.0.0) | Android TV 8.0+, remote-friendly launcher |
+| Windows | [v1.0.0](https://github.com/ltseverydayyou/phone-cloner/releases/tag/windows-v1.0.0) | Windows 10/11 x64, standalone EXE |
+
+Each platform has independent version numbering. The phone APK updates existing installations without changing the app ID; the TV APK uses a separate package so TV and phone versions cannot overwrite one another. All editions share the same encrypted transfer protocol. The Windows executable is portable and does not require .NET to be installed.
 
 ## Android TV and Windows
 
@@ -14,7 +20,7 @@ The Windows companion supports secure file/folder transfers across Wi-Fi, Ethern
 
 ## Make it yours
 
-- **English, Bulgarian or Greek:** starts in your phone's language when supported, with English as the fallback. Tap the language button at the top to cycle through the three languages, choose a language in Settings, or choose **Phone language** for automatic selection.
+- **English, Bulgarian or Greek:** starts in your phone's language when supported, with English as the fallback. Tap the language button at the top to cycle through the three languages, choose a language in Settings, or choose **Device language** for automatic selection.
 - **Keep the screen on:** optional while sending or receiving with Phone Cloner open. The screen returns to normal when you stop.
 - **Animations:** cinematic page entrances, staggered card reveals, tap feedback and a sliding navigation indicator. GitHub profile and project links use the project icon and a highlighted creator card. Turn animations off in Settings; your phone's reduced motion setting is respected. Decorative creator animations pause during transfers.
 - **Find things faster:** real app icons, app sorting by name or size, and searches for selected and received files.
