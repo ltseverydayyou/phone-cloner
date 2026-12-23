@@ -6,7 +6,7 @@ Move files, contacts and apps between Android devices, and exchange files with W
 
 | Platform | Release | Requirements |
 | --- | --- | --- |
-| Android phones and tablets | [v1.4.0](https://github.com/ltseverydayyou/phone-cloner/releases/tag/v1.4.0) | Android 8.0+ |
+| Android phones and tablets | [v1.4.1](https://github.com/ltseverydayyou/phone-cloner/releases/tag/v1.4.1) | Android 8.0+ |
 | Android TV | [v1.0.0](https://github.com/ltseverydayyou/phone-cloner/releases/tag/tv-v1.0.0) | Android TV 8.0+, remote-friendly launcher |
 | Windows | [v1.0.0](https://github.com/ltseverydayyou/phone-cloner/releases/tag/windows-v1.0.0) | Windows 10/11 x64, standalone EXE |
 

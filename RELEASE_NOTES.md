@@ -1,3 +1,11 @@
+## Android 1.4.1
+
+- Fixed connection errors and transfer progress being hidden after scanning a QR code.
+- Added immediate feedback beside the Send button, clear retry instructions and a fallback for ordinary LAN routing failures.
+- Verified the actual Android Send action against the Windows receiver, including approval and matching file checksums.
+
+Windows and Android TV versions are unchanged.
+
 ## Android 1.4.0, Android TV 1.0.0 and Windows 1.0.0
 
 - Redesigned animated, responsive transfer UI with original device illustrations, clearer actions, focus indicators, reduced-motion support and Bulgarian/Greek/English localization.
