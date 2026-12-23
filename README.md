@@ -19,9 +19,13 @@ Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-clone
 
 After a transfer finishes, stop receiving and open **Received → Restore shared folders**. With shared-storage access enabled, this copies verified files from the transferred Storage folder into original locations such as DCIM, Pictures, Music, Download and Documents. Existing files are never overwritten, identical files are skipped, and the received copies are kept. Extra free space is required; protected Android/data and Android/obb are excluded from this operation.
 
-## Google, microG and cloud files
+## Optional Google account setup
 
-Open **Settings → Google / microG & cloud → Use existing account** to open Android's native account chooser (including Google and compatible microG accounts). After selection, choose **Cloud files** or **Account sync**. The document provider manages its own login and account selection; choose the same account there if asked. This is not a Google OAuth login or Google device-backup restore. No Google password, account name or sign-in token is read, retained or transferred. Only the selected provider type is checked. **Add Google / microG account** and **All account types** remain available for adding a new account through Android.
+Open **Settings → Google account → Choose Google account** to open Android's native account chooser (including compatible microG accounts). Select an existing account or add one in that system screen. After returning, Phone Cloner shows a simple completion message and stays in the app. **Continue without an account** takes you straight back to transfers. No extra sign-in, sync screen or cloud picker opens after selection.
+
+This is optional device account setup, not an OAuth login or Google device-backup restore. No Google password, account name or sign-in token is read, retained or transferred. Only the provider type is checked. Compatible microG devices need an actual working account provider. On the new device, sign in through the installed account provider to restore synced contacts, or import contact files from Received.
+
+**Cloud files** or **Account sync**. The document provider manages its own login and account selection; choose the same account there if asked. This is not a Google OAuth login or Google device-backup restore. No Google password, account name or sign-in token is read, retained or transferred. Only the selected provider type is checked. **Add Google / microG account** and **All account types** remain available for adding a new account through Android.
 
 microG must include working account sign-in support. A helper, companion or other microG-related app alone may not provide Google accounts, contacts or calendar sync. These features depend on the installed provider and its configuration. Wait for contacts to finish syncing on the old phone before exporting them. On the new phone, sign in to sync them, or import received contact files into the account you choose in the Contacts app.
 

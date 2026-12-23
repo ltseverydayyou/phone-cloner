@@ -5,8 +5,6 @@ import android.accounts.AuthenticatorDescription;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.provider.Settings;
 import org.json.JSONArray;
 import java.util.*;
 
@@ -51,13 +49,6 @@ public final class GoogleSupport {
         for (Provider provider : providers(ctx)) names.add(provider.label);
         return new JSONArray(names);
     }
-    static Intent accountIntent(String action, String[] types) {
-        Intent intent = new Intent(action);
-        if (types.length > 0) intent.putExtra(Settings.EXTRA_ACCOUNT_TYPES, types);
-        return intent;
-    }
-    public static Intent addAccount(Context ctx) { return accountIntent(Settings.ACTION_ADD_ACCOUNT, accountTypes(ctx)); }
-    public static Intent allAccounts() { return new Intent(Settings.ACTION_ADD_ACCOUNT); }
     // Ask Android to display existing accounts. No enumeration, password prompts,
     // requested auth token type, or Google OAuth client credentials in this app.
     static Intent chooseAccountIntent(String[] types, String explanation) {
@@ -71,11 +62,6 @@ public final class GoogleSupport {
         if (type == null) return false;
         for (String supported : accountTypes(ctx)) if (type.equals(supported)) return true;
         return false;
-    }
-    public static Intent sync(Context ctx) { return accountIntent(Settings.ACTION_SYNC_SETTINGS, accountTypes(ctx)); }
-    public static Intent providerSettings(Context ctx, Provider provider) {
-        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(provider.packageName);
-        return launch != null ? launch : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + provider.packageName));
     }
     public static Intent files() {
         return new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)

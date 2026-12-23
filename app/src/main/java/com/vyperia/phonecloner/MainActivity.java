@@ -185,14 +185,6 @@ public final class MainActivity extends Activity {
                 openFiles("cloud".equals(action)); break;
             case "existingAccount":
                 chooseExistingAccount(); break;
-            case "googleAccount":
-                openAccountScreen(GoogleSupport.addAccount(this)); break;
-            case "allAccounts":
-                openAccountScreen(GoogleSupport.allAccounts()); break;
-            case "accountProvider":
-                chooseAccountProvider(); break;
-            case "googleSync":
-                openAccountScreen(GoogleSupport.sync(this)); break;
             case "clearPartials":
                 if (!idle()) return;
                 new AlertDialog.Builder(this).setTitle(text("Remove unfinished copies?"))
@@ -362,60 +354,33 @@ public final class MainActivity extends Activity {
         }
     }
     private void chooseExistingAccount() {
+        if (!idle()) return;
         GoogleSupport.refresh(this);
         if (GoogleSupport.accountTypes(this).length == 0) {
-            state.error = "No compatible account provider is available. Add an account in Android Settings, or choose cloud files directly.";
+            Toast.makeText(this, text("Google account setup is unavailable on this device. Continue without an account."), Toast.LENGTH_LONG).show();
             return;
         }
         try {
-            startActivityForResult(GoogleSupport.chooseAccount(this, text("Choose an existing Google or microG account in Android.")), CHOOSE_SYSTEM_ACCOUNT);
+            state.error = "";
+            startActivityForResult(GoogleSupport.chooseAccount(this, text("Choose the account to use on this device, or add one.")), CHOOSE_SYSTEM_ACCOUNT);
         } catch (ActivityNotFoundException | SecurityException unavailable) {
-            state.error = "Android account chooser is unavailable. Use Android Settings or choose cloud files directly.";
+            Toast.makeText(this, text("Google account setup is unavailable on this device. Continue without an account."), Toast.LENGTH_LONG).show();
         }
     }
     private void accountChoiceResult(int result, Intent data) {
+        // Cancellation is normal. The native picker handles both existing accounts
+        // and adding an account. Never launch additional screens after it returns.
         if (result != RESULT_OK) return;
-        // Don't read KEY_ACCOUNT_NAME or credentials; only check the provider type.
         GoogleSupport.refresh(this);
         if (data == null || !GoogleSupport.selectedProvider(this, data.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE))) {
-            state.error = "An account was not selected. You can still choose cloud files or open account settings.";
+            Toast.makeText(this, text("No account selected. You can continue without one."), Toast.LENGTH_LONG).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle(text("Account selected"))
-            .setMessage(text("Android selected your account. Choose a cloud file or open Android sync. Choose the same account inside the provider when needed. No password, token or account name is stored by Phone Cloner."))
-            .setPositiveButton(text("Choose cloud files"), (d, w) -> openFiles(true))
-            .setNeutralButton(text("Account sync"), (d, w) -> openAccountScreen(GoogleSupport.sync(this)))
-            .setNegativeButton(text("Cancel"), null).show();
-    }
-    private void chooseAccountProvider() {
-        LinkedHashMap<String, GoogleSupport.Provider> unique = new LinkedHashMap<>();
-        for (GoogleSupport.Provider provider : GoogleSupport.providers(this)) unique.put(provider.packageName, provider);
-        List<GoogleSupport.Provider> choices = new ArrayList<>(unique.values());
-        if (choices.isEmpty()) { openAccountScreen(GoogleSupport.allAccounts()); return; }
-        if (choices.size() == 1) { openProvider(choices.get(0)); return; }
-        String[] labels = new String[choices.size()];
-        for (int i = 0; i < labels.length; i++) labels[i] = choices.get(i).label;
-        new AlertDialog.Builder(this).setTitle(text("Choose account provider"))
-            .setItems(labels, (dialog, which) -> openProvider(choices.get(which)))
-            .setNegativeButton(text("Cancel"), null).show();
-    }
-    private void openProvider(GoogleSupport.Provider provider) {
-        try { startActivity(GoogleSupport.providerSettings(this, provider)); }
-        catch (ActivityNotFoundException | SecurityException error) {
-            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + provider.packageName))); }
-            catch (ActivityNotFoundException | SecurityException unavailable) {
-                state.error = "Open your account provider from Android Settings.";
-            }
-        }
-    }
-    private void openAccountScreen(Intent intent) {
-        try { startActivity(intent); }
-        catch (ActivityNotFoundException | SecurityException error) {
-            try { startActivity(new Intent(Settings.ACTION_SYNC_SETTINGS)); }
-            catch (ActivityNotFoundException | SecurityException unavailable) {
-                state.error = "Account settings aren't available on this phone. Open Android Settings to add your Google or microG account.";
-            }
-        }
+        // Only remember that the user completed the optional step in this session.
+        // Do not read the account name, request OAuth tokens or claim a Google login.
+        state.accountSelected = true;
+        state.error = "";
+        Toast.makeText(this, text("Account selected. You're ready to continue."), Toast.LENGTH_SHORT).show();
     }
     private void openSettings(String action) {
         try { startActivity(new Intent(action)); } catch (Exception e) { state.fail(e); }

@@ -51,7 +51,7 @@ public class ExperienceDeviceTest {
     }
     @After public void cleanup() throws Exception {
         if (activity != null) inst.runOnMainSync(activity::finish);
-        state.active = false; state.busy = false; state.clear();
+        state.active = false; state.busy = false; state.accountSelected = false; state.clear();
         prefs.edit().remove("language").remove("animations").remove("keepAwake").remove("bluetoothCompatibility").commit();
     }
     @Test public void iconsRenderAdaptiveVectorAndInstalledApps() throws Exception {
@@ -129,12 +129,7 @@ public class ExperienceDeviceTest {
         } finally { a.delete(); b.delete(); c.delete(); folder.delete(); }
     }
     @Test public void googleUsesSystemScreensAndCompatibilityPreferenceIsIndependent() throws Exception {
-        Intent account = GoogleSupport.addAccount(ctx), sync = GoogleSupport.sync(ctx), picker = GoogleSupport.files();
-        assertEquals(android.provider.Settings.ACTION_ADD_ACCOUNT, account.getAction());
-        Intent filtered = GoogleSupport.accountIntent(android.provider.Settings.ACTION_ADD_ACCOUNT, new String[]{"com.google", "app.revanced"});
-        assertArrayEquals(new String[]{"com.google", "app.revanced"}, filtered.getStringArrayExtra(android.provider.Settings.EXTRA_ACCOUNT_TYPES));
-        assertFalse(GoogleSupport.accountIntent(android.provider.Settings.ACTION_ADD_ACCOUNT, new String[0]).hasExtra(android.provider.Settings.EXTRA_ACCOUNT_TYPES));
-        assertEquals(android.provider.Settings.ACTION_SYNC_SETTINGS, sync.getAction());
+        Intent picker = GoogleSupport.files();
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.getAction());
         assertFalse(picker.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, true));
         assertTrue((picker.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0);
@@ -160,6 +155,24 @@ public class ExperienceDeviceTest {
         assertFalse(GoogleSupport.selectedProvider(ctx, null));
         launch(new Intent());
         assertEquals("true", js("!!document.querySelector('#existingAccountBtn')"));
+        js("nav('settings')");
+        assertEquals("2", js("document.querySelectorAll('#googleCard button').length"));
+        assertEquals("true", js("!!document.querySelector('#skipAccountBtn')"));
+        assertEquals("false", js("Array.from(document.querySelectorAll('#googleCard button')).some(b=>/cloud|sync|provider/i.test(b.textContent))"));
+        assertEquals("false", js("document.querySelector('#googleCard').textContent.includes('Account sync')"));
+        // Cancellation leaves the optional step incomplete and never opens anything else.
+        inst.runOnMainSync(() -> activity.onActivityResult(54, Activity.RESULT_CANCELED, null));
+        assertFalse(state.accountSelected);
+        String[] supported = GoogleSupport.accountTypes(ctx);
+        if (supported.length > 0) {
+            inst.runOnMainSync(() -> activity.onActivityResult(54, Activity.RESULT_OK,
+                    new Intent().putExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE, supported[0])));
+            assertTrue(state.accountSelected);
+            until(() -> "true".equals(js("document.querySelector('#accountProviderStatus').textContent.length>0 && document.querySelector('#chooseAccountLabel').textContent===t('Choose another account')")));
+            assertEquals("false", js("document.querySelector('#googleCard').textContent.includes('Choose cloud files')"));
+        }
+        js("document.querySelector('#skipAccountBtn').click()");
+        assertEquals("\"transfer\"",js("current"));
         assertEquals("\"0 0 24 24\"", js("document.querySelector('#i-github').getAttribute('viewBox')"));
         assertEquals("0", js("document.querySelector('#i-github').querySelectorAll('circle').length"));
     }

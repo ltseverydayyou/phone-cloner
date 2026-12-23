@@ -325,5 +325,16 @@
   "Restore files": "Възстанови файловете",
   "Restoring shared folders": "Възстановяване на споделените папки",
   "Restored {0}, already present {1}, skipped {2}, failed {3}.": "Възстановени {0}, вече налични {1}, пропуснати {2}, неуспешни {3}.",
-  "Showing up to 2,000 files. Bulk restore includes all verified shared files.": "Показват се до 2000 файла. Общото възстановяване включва всички проверени споделени файлове."
+  "Showing up to 2,000 files. Bulk restore includes all verified shared files.": "Показват се до 2000 файла. Общото възстановяване включва всички проверени споделени файлове.",
+  "Google account": "Акаунт в Google",
+  "Choose or add your account using Android's secure account picker. No account is needed to move files.": "Избери или добави акаунт чрез защитения прозорец на Android. Не е необходим акаунт за прехвърляне на файлове.",
+  "Choose Google account": "Избери акаунт в Google",
+  "Continue without an account": "Продължи без акаунт",
+  "Phone Cloner never copies your account, passwords or app logins.": "Phone Cloner никога не копира акаунта, паролите или влизанията ти в приложения.",
+  "Account selected. You're ready to continue.": "Акаунтът е избран. Можеш да продължиш.",
+  "Choose your existing account or add one.": "Избери съществуващ акаунт или добави нов.",
+  "Choose another account": "Избери друг акаунт",
+  "Google account setup is unavailable on this device. Continue without an account.": "Настройването на акаунт в Google не е достъпно на това устройство. Продължи без акаунт.",
+  "Choose the account to use on this device, or add one.": "Избери акаунта за това устройство или добави нов.",
+  "No account selected. You can continue without one.": "Няма избран акаунт. Можеш да продължиш без него."
 }

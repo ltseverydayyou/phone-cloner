@@ -325,5 +325,16 @@
   "Restore files": "Επαναφορά αρχείων",
   "Restoring shared folders": "Επαναφορά κοινόχρηστων φακέλων",
   "Restored {0}, already present {1}, skipped {2}, failed {3}.": "Επαναφέρθηκαν {0}, ήδη υπάρχουν {1}, παραλείφθηκαν {2}, απέτυχαν {3}.",
-  "Showing up to 2,000 files. Bulk restore includes all verified shared files.": "Εμφανίζονται έως 2.000 αρχεία. Η μαζική επαναφορά περιλαμβάνει όλα τα επαληθευμένα κοινόχρηστα αρχεία."
+  "Showing up to 2,000 files. Bulk restore includes all verified shared files.": "Εμφανίζονται έως 2.000 αρχεία. Η μαζική επαναφορά περιλαμβάνει όλα τα επαληθευμένα κοινόχρηστα αρχεία.",
+  "Google account": "Λογαριασμός Google",
+  "Choose or add your account using Android's secure account picker. No account is needed to move files.": "Επίλεξε ή πρόσθεσε λογαριασμό με την ασφαλή επιλογή λογαριασμών του Android. Δεν απαιτείται λογαριασμός για τη μεταφορά αρχείων.",
+  "Choose Google account": "Επιλογή λογαριασμού Google",
+  "Continue without an account": "Συνέχεια χωρίς λογαριασμό",
+  "Phone Cloner never copies your account, passwords or app logins.": "Το Phone Cloner δεν αντιγράφει ποτέ τον λογαριασμό, τους κωδικούς ή τις συνδέσεις εφαρμογών σου.",
+  "Account selected. You're ready to continue.": "Ο λογαριασμός επιλέχθηκε. Μπορείς να συνεχίσεις.",
+  "Choose your existing account or add one.": "Επίλεξε υπάρχοντα λογαριασμό ή πρόσθεσε νέο.",
+  "Choose another account": "Επιλογή άλλου λογαριασμού",
+  "Google account setup is unavailable on this device. Continue without an account.": "Η ρύθμιση λογαριασμού Google δεν είναι διαθέσιμη σε αυτή τη συσκευή. Συνέχισε χωρίς λογαριασμό.",
+  "Choose the account to use on this device, or add one.": "Επίλεξε τον λογαριασμό που θέλεις να χρησιμοποιήσεις σε αυτή τη συσκευή ή πρόσθεσε νέο.",
+  "No account selected. You can continue without one.": "Δεν επιλέχθηκε λογαριασμός. Μπορείς να συνεχίσεις χωρίς αυτόν."
 }
