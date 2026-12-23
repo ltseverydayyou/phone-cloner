@@ -1,10 +1,16 @@
 # Vyperia Phone Cloner
 
-Move files, contacts and apps between Android phones with **[Vyperia Phone Cloner](https://github.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
+Move files, contacts and apps between Android phones and TVs; exchange ordinary files with Windows with **[Vyperia Phone Cloner](https://github.com/ltseverydayyou)**. Choose a few items or add all the files Android lets you access. Your originals stay on the old phone.
 
 ## Download
 
-Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-cloner/releases). Install the same version on both Android phones. Android 8.0 or newer is required.
+Get the signed APK from [Releases](https://github.com/ltseverydayyou/phone-cloner/releases). Install the Android APK on phones or Android TV boxes running Android 8.0 or newer. The standalone [Windows companion](desktop/README.md) runs on Windows 10/11 x64 (no .NET installation needed).
+
+## Android TV and Windows
+
+On Android TV, use the remote's direction buttons and OK to select controls. The app appears in the TV launcher. Receive on the TV over the shared network, show the QR code, and scan it on your phone. No camera is required on the TV. If Android has no system file picker, Phone Cloner offers a built-in local-file picker and local Downloads export. Hardware-dependent options are shown only when supported.
+
+The Windows companion supports secure file/folder transfers across Wi-Fi, Ethernet and hotspot, local QR pairing, incoming preview and confirmation, checksums and safe file destinations. Bluetooth and partial-file resume on Windows are not supported in this initial desktop build. Windows treats received APKs and exported Android data as ordinary files, not installable Windows programs. See the [desktop guide](desktop/README.md).
 
 ## Make it yours
 
