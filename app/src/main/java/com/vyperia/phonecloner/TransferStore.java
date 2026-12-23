@@ -9,10 +9,12 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
 
-public final class TransferStore {
+public final class TransferStore implements AutoCloseable {
     private static final String PARTS = ".vpc-partials";
-    private final File folder, receipt;
+    private final File folder, receipt, journal;
+    private final String fingerprint;
     private JSONObject hashes;
+    private boolean dirty;
     public TransferStore(Context ctx, String id, JSONArray manifest) throws Exception {
         this(root(ctx), new File(ctx.getFilesDir(), "receipts"), id, manifest);
     }
@@ -22,7 +24,8 @@ public final class TransferStore {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Receive folder is not writable");
         if (!receipts.isDirectory() && !receipts.mkdirs()) throw new IOException("Cannot create transfer receipt");
         receipt = new File(receipts, id + ".json");
-        String fingerprint = Paths.hex(MessageDigest.getInstance("SHA-256").digest(manifest.toString().getBytes(StandardCharsets.UTF_8)));
+        journal = new File(receipt.getPath() + ".journal");
+        fingerprint = Paths.hex(MessageDigest.getInstance("SHA-256").digest(manifest.toString().getBytes(StandardCharsets.UTF_8)));
         if (receipt.isFile()) {
             JSONObject saved = new JSONObject(new String(Files.readAllBytes(receipt.toPath()), StandardCharsets.UTF_8));
             if (!fingerprint.equals(saved.getString("manifest"))) throw new IOException("This transfer ID belongs to a different selection");
@@ -30,6 +33,21 @@ public final class TransferStore {
         } else {
             hashes = new JSONObject().put("manifest", fingerprint);
             saveReceipt();
+        }
+        // Durable append entries survive abrupt application death. completed()
+        // still checks the saved file's digest before reporting it as reusable.
+        if (journal.isFile()) {
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(journal), StandardCharsets.US_ASCII))) {
+                String line;
+                while ((line = in.readLine()) != null) {
+                    String[] entry = line.split(":", 3);
+                    if (entry.length != 3 || !fingerprint.equals(entry[0]) || !entry[1].matches("[0-9]{1,5}")
+                            || !entry[2].matches("[a-f0-9]{64}")) continue;
+                    int index = Integer.parseInt(entry[1]);
+                    if (index >= manifest.length()) continue;
+                    hashes.put(String.valueOf(index), entry[2]); dirty = true;
+                }
+            }
         }
     }
     private static File appRoot(Context ctx) {
@@ -71,18 +89,46 @@ public final class TransferStore {
         try { Files.move(temp.toPath(), receipt.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
         catch (AtomicMoveNotSupportedException ignored) { Files.move(temp.toPath(), receipt.toPath(), StandardCopyOption.REPLACE_EXISTING); }
     }
+    private void record(int index, String hash) throws Exception {
+        // Prefix a newline to separate an interrupted/torn prior append.
+        String line = "\n" + fingerprint + ":" + index + ":" + hash + "\n";
+        try (FileOutputStream out = new FileOutputStream(journal, true)) {
+            out.write(line.getBytes(StandardCharsets.US_ASCII)); out.getFD().sync();
+        }
+        hashes.put(String.valueOf(index), hash); dirty = true;
+    }
+    void checkpoint() throws Exception {
+        if (dirty || journal.isFile()) {
+            saveReceipt();
+            // The compacted receipt is already synced and atomically replaced.
+            Files.deleteIfExists(journal.toPath());
+            dirty = false;
+        }
+    }
+    @Override public void close() throws Exception { checkpoint(); }
     public void commit(int index, String path, File partial, String hash, long modified) throws Exception {
         File file = target(path);
         File parent = file.getParentFile();
         if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create receive folder");
+        File backup = null;
         if (file.exists()) {
-            File backup = new File(parent, file.getName() + ".previous-" + UUID.randomUUID().toString().substring(0, 8));
+            // Recover from a crash between destination rename and journal sync
+            // without making an unnecessary duplicate backup of identical data.
+            if (file.isFile() && file.length() == partial.length() && hash.equals(digest(file))) {
+                if (!partial.delete()) throw new IOException("Could not remove duplicate partial");
+                if (modified > 0) file.setLastModified(modified);
+                record(index, hash);
+                return;
+            }
+            backup = new File(parent, file.getName() + ".previous-" + UUID.randomUUID().toString().substring(0, 8));
             if (!file.renameTo(backup)) throw new IOException("Cannot preserve the existing file");
         }
-        if (!partial.renameTo(file)) throw new IOException("Could not finish saving file");
+        if (!partial.renameTo(file)) {
+            if (backup != null && !file.exists()) backup.renameTo(file);
+            throw new IOException("Could not finish saving file");
+        }
         if (modified > 0) file.setLastModified(modified);
-        hashes.put(String.valueOf(index), hash);
-        saveReceipt();
+        record(index, hash);
     }
     public static String digest(File file) throws Exception {
         MessageDigest hash = MessageDigest.getInstance("SHA-256");

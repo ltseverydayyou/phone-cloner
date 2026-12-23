@@ -31,8 +31,13 @@ public final class Paths {
         return String.format(Locale.US, "%.2f GB", size / 1073741824d);
     }
     public static String hex(byte[] data) {
-        StringBuilder out = new StringBuilder(data.length * 2);
-        for (byte b : data) out.append(String.format(Locale.US, "%02x", b & 255));
-        return out.toString();
+        final char[] alphabet = "0123456789abcdef".toCharArray();
+        char[] out = new char[data.length * 2];
+        for (int i = 0; i < data.length; i++) {
+            int b = data[i] & 255;
+            out[i * 2] = alphabet[b >>> 4];
+            out[i * 2 + 1] = alphabet[b & 15];
+        }
+        return new String(out);
     }
 }

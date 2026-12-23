@@ -203,4 +203,83 @@ public class TransferProtocolTest {
         try { store(id, Collections.singletonList(a)).target(".vpc-partials/file"); fail("Internal partial path accepted"); }
         catch (IOException expected) {}
     }
+    @Test public void negotiatedFreshFileSkipsEmptyResumeRoundTrip() throws Exception {
+        byte[] data = Wire.random(65539);
+        Source source = source("fresh-fast.bin", data);
+        List<Source> rows = Collections.singletonList(source);
+        String id = UUID.randomUUID().toString();
+        Result result = exchange(id, wire -> {
+            wire.text(new JSONObject().put("type", "manifest").put("id", id).put("name", "Test phone")
+                .put("count", 1).put("resume", 1).put("fastResume", 1).toString());
+            wire.text(new JSONObject().put("type", "entries").put("files", manifest(rows)).toString());
+            read(wire, "accept");
+            wire.text(new JSONObject().put("type", "file").put("index", 0).toString());
+            JSONObject ready = read(wire, "ready");
+            assertTrue(ready.getBoolean("fastResume"));
+            assertEquals(0, ready.getLong("offset"));
+            wire.writeBuffered(data, 0, data.length);
+            finish(wire, data);
+            return 1;
+        });
+        assertNull(result.error); assertEquals(1, result.received);
+        assertArrayEquals(data, Files.readAllBytes(store(id, rows).target(source.path).toPath()));
+    }
+
+    @Test public void receiptJournalSurvivesProcessDeathAndCompactsIntoLegacyFormat() throws Exception {
+        byte[] data = Wire.random(7000), second = Wire.random(42);
+        Source a = source("journal-a.bin", data), b = source("journal-b.bin", second);
+        List<Source> rows = Arrays.asList(a, b); String id = UUID.randomUUID().toString();
+        String aHash = Paths.hex(MessageDigest.getInstance("SHA-256").digest(data));
+        String bHash = Paths.hex(MessageDigest.getInstance("SHA-256").digest(second));
+        TransferStore prior = store(id, rows);
+        Files.write(prior.partial(a.path).toPath(), data);
+        prior.commit(0, a.path, prior.partial(a.path), aHash, 0);
+        // No close/checkpoint: simulate abrupt process death after the acknowledged file.
+        File receipt = new File(receipts, id + ".json"), journal = new File(receipt.getPath() + ".journal");
+        assertTrue(journal.isFile());
+        assertFalse(new JSONObject(Files.readString(receipt.toPath())).has("0"));
+        try (FileOutputStream out = new FileOutputStream(journal, true)) {
+            out.write("torn-record".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        }
+        try (TransferStore recovered = store(id, rows)) {
+            assertTrue(recovered.completed(0, a.json(false)));
+            Files.write(recovered.partial(b.path).toPath(), second);
+            recovered.commit(1, b.path, recovered.partial(b.path), bHash, 0);
+        }
+        JSONObject compact = new JSONObject(Files.readString(receipt.toPath()));
+        assertEquals(aHash, compact.getString("0"));
+        assertEquals(bHash, compact.getString("1"));
+        assertFalse(journal.exists());
+    }
+    @Test public void oversizedUtf8ManifestIsSplitWithoutChangingV1PageFormat() throws Exception {
+        List<Source> rows = new ArrayList<>();
+        String part = String.join("", Collections.nCopies(230, "\u4e2d"));
+        for (int i = 0; i < 110; i++) rows.add(new Source("unused",
+            part + "/" + part + "/" + part + "/" + part + "/" + i + ".bin", "file", "file", 0, 0));
+        byte[] key = Wire.random(32);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Future<Integer> recv = pool.submit(() -> {
+                try (Socket socket = listener.accept(); LegacyWire wire = LegacyWire.connect(socket.getInputStream(), socket.getOutputStream(), key, false)) {
+                    JSONObject hello = new JSONObject(wire.text()); int total = hello.getInt("count"), seen = 0, pages = 0;
+                    while (seen < total) {
+                        JSONArray page = new JSONObject(wire.text()).getJSONArray("files");
+                        assertTrue(page.length() > 0 && page.length() <= 100);
+                        for (int i = 0; i < page.length(); i++) assertEquals(rows.get(seen++).path, page.getJSONObject(i).getString("path"));
+                        pages++;
+                    }
+                    // Select no matching file kinds; only exercising the manifest.
+                    wire.text(new JSONObject().put("type", "accept").put("kinds", new JSONArray().put("contacts")).toString());
+                    assertEquals("done", new JSONObject(wire.text()).getString("type"));
+                    wire.text(new JSONObject().put("type", "done").toString());
+                    return pages;
+                }
+            });
+            try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), listener.getLocalPort()); Wire wire = Wire.connect(socket.getInputStream(), socket.getOutputStream(), key, true)) {
+                socket.setSoTimeout(5000);
+                assertEquals(0, Transfer.send(null, wire, rows, UUID.randomUUID().toString(), "Test", progress));
+            }
+            assertTrue(recv.get(10, TimeUnit.SECONDS) > 1);
+        } finally { pool.shutdownNow(); }
+    }
 }

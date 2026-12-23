@@ -92,10 +92,10 @@ public final class TransferService extends Service {
             }
             @Override public void file(String name, int completed) {
                 state.detail = name; state.finished = completed;
-                notice(Words.message(TransferService.this, state.status) + " · " + completed + "/" + state.files);
+                if (SystemClock.elapsedRealtime() - noticeAt >= 900) notice(Words.message(TransferService.this, state.status) + " · " + completed + "/" + state.files);
             }
             @Override public void reused(long count) { state.reused += count; }
-            @Override public void bytes(long count) { state.done = count; notice(Words.message(TransferService.this, state.status) + " · " + Paths.bytes(count)); }
+            @Override public void bytes(long count) { state.done = count; if (SystemClock.elapsedRealtime() - noticeAt >= 900) notice(Words.message(TransferService.this, state.status) + " · " + Paths.bytes(count)); }
         };
     }
     public static List<String> addresses() throws SocketException {
@@ -230,6 +230,10 @@ public final class TransferService extends Service {
                 boolean compatibility = preferCompatibility ? attempt == 0 : attempt == 1;
                 boolean standard = preferCompatibility ? attempt == 1 : attempt == 0;
                 state.detail = compatibility ? "Trying Bluetooth compatibility connection" : "Connecting with standard Bluetooth";
+                // Discovery may restart between compatibility attempts.
+                if (Build.VERSION.SDK_INT < 31 || checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    try { adapter.cancelDiscovery(); } catch (SecurityException ignored) {}
+                }
                 BluetoothSocket socket = standard ? target.createRfcommSocketToServiceRecord(BT_ID)
                     : target.createInsecureRfcommSocketToServiceRecord(compatibility ? BT_COMPAT_ID : BT_ID);
                 sockets.add(socket);
@@ -268,7 +272,7 @@ public final class TransferService extends Service {
             try (IdleTimeout timeout = bluetoothTimeout; Wire wire = Wire.connect(input, output, key, true)) {
                 if (timeout != null) timeout.timeout(6 * 60 * 1000L);
                 state.status = "Waiting for receiver approval"; state.detail = "Accept the request on your other phone";
-                int count = Transfer.send(this, wire, state.sources(), state.batch(), Build.MANUFACTURER + " " + Build.MODEL, progress(false, timeout), bluetooth ? 16384 : 131072);
+                int count = Transfer.send(this, wire, state.sources(), state.batch(), Build.MANUFACTURER + " " + Build.MODEL, progress(false, timeout), bluetooth ? (getSharedPreferences("prefs", 0).getBoolean("bluetoothCompatibility", false) ? 16384 : 65536) : Wire.MAX);
                 state.status = "Sent " + count + " files"; state.detail = "Your files are on the new phone.";
                 state.note("Sent " + count + " verified files over " + state.transport);
             }

@@ -16,13 +16,25 @@ public final class Wire implements Closeable {
     private final DataInputStream in;
     private final DataOutputStream out;
     private final byte[] sendKey, recvKey;
+    // One Cipher per direction, still independently initialized with unique nonces.
+    private Cipher encrypt, decrypt;
+    private SecretKeySpec sendSpec, recvSpec;
+    private final byte[] sendNonce = new byte[12], recvNonce = new byte[12];
+    private final byte[] sendAad = new byte[12], recvAad = new byte[12];
+    private byte[] framed, encrypted;
     private long sendSeq, recvSeq;
 
-    private Wire(DataInputStream in, DataOutputStream out, byte[] a, byte[] b) {
+    private Wire(DataInputStream in, DataOutputStream out, byte[] a, byte[] b) throws GeneralSecurityException {
         this.in = in;
         this.out = out;
         sendKey = a;
         recvKey = b;
+        encrypt = Cipher.getInstance("AES/GCM/NoPadding");
+        decrypt = Cipher.getInstance("AES/GCM/NoPadding");
+        sendSpec = new SecretKeySpec(a, "AES");
+        recvSpec = new SecretKeySpec(b, "AES");
+        ByteBuffer.wrap(sendAad).putInt(MAGIC);
+        ByteBuffer.wrap(recvAad).putInt(MAGIC);
     }
 
     public static byte[] random(int size) {
@@ -86,37 +98,69 @@ public final class Wire implements Closeable {
         return new Wire(in, out, client ? ck : sk, client ? sk : ck);
     }
 
-    private static byte[] crypt(int mode, byte[] key, long seq, byte[] data) throws Exception {
+    private static void initRecord(Cipher cipher, int mode, SecretKeySpec key,
+            long seq, byte[] nonce, byte[] aad) throws Exception {
         if (seq < 0) throw new IOException("Session limit reached");
-        byte[] nonce = ByteBuffer.allocate(12).putInt(0).putLong(seq).array();
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
-        cipher.updateAAD(ByteBuffer.allocate(12).putInt(MAGIC).putLong(seq).array());
-        return cipher.doFinal(data);
+        for (int i = 11; i >= 4; i--) {
+            nonce[i] = aad[i] = (byte) seq;
+            seq >>>= 8;
+        }
+        cipher.init(mode, key, new GCMParameterSpec(128, nonce));
+        cipher.updateAAD(aad);
     }
 
-    public void write(byte[] data) throws Exception {
-        if (data.length == 0 || data.length > MAX) throw new IOException("Record too large");
-        byte[] enc = crypt(Cipher.ENCRYPT_MODE, sendKey, sendSeq++, data);
-        out.writeInt(enc.length);
-        out.write(enc);
-        out.flush();
-    }
-
-    public byte[] read() throws Exception {
-        int size = in.readInt();
+    private static int checkSize(int size) throws IOException {
         if (size < 17 || size > MAX + 16) throw new IOException("Invalid record size");
-        byte[] enc = new byte[size];
-        in.readFully(enc);
-        return crypt(Cipher.DECRYPT_MODE, recvKey, recvSeq++, enc);
+        return size;
     }
+    private void writeRecord(byte[] data, int offset, int length) throws Exception {
+        if (length <= 0 || length > MAX || offset < 0 || offset > data.length - length)
+            throw new IOException("Record too large");
+        initRecord(encrypt, Cipher.ENCRYPT_MODE, sendSpec, sendSeq++, sendNonce, sendAad);
+        int size = length + 16;
+        if (framed == null || framed.length < size + 4) framed = new byte[size + 4];
+        int n = encrypt.doFinal(data, offset, length, framed, 4);
+        if (n != size) throw new IOException("Invalid encrypted record size");
+        framed[0] = (byte)(size >>> 24); framed[1] = (byte)(size >>> 16);
+        framed[2] = (byte)(size >>> 8); framed[3] = (byte) size;
+        // Write header and payload together, avoiding tiny header writes on RFCOMM/TCP.
+        out.write(framed, 0, size + 4);
+    }
+    public void write(byte[] data) throws Exception { writeRecord(data, 0, data.length); out.flush(); }
+    void writeBuffered(byte[] data, int offset, int length) throws Exception { writeRecord(data, offset, length); }
+    void flush() throws IOException { out.flush(); }
 
+    private int beginRead() throws Exception {
+        int size = checkSize(in.readInt());
+        if (encrypted == null || encrypted.length < size) encrypted = new byte[size];
+        in.readFully(encrypted, 0, size);
+        initRecord(decrypt, Cipher.DECRYPT_MODE, recvSpec, recvSeq++, recvNonce, recvAad);
+        return size;
+    }
+    public byte[] read() throws Exception {
+        int size = beginRead();
+        return decrypt.doFinal(encrypted, 0, size);
+    }
+    // Only return a count after GCM authentication succeeds; caller must never use
+    // the destination buffer on exceptions. Oversized records cannot reach disk.
+    int readInto(byte[] destination) throws Exception {
+        int size = beginRead();
+        if (destination.length < size - 16) throw new IOException("Receive buffer too small");
+        return decrypt.doFinal(encrypted, 0, size, destination, 0);
+    }
+    void textBuffered(String value) throws Exception {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        writeBuffered(bytes, 0, bytes.length);
+    }
     public void text(String value) throws Exception { write(value.getBytes(StandardCharsets.UTF_8)); }
     public String text() throws Exception { return new String(read(), StandardCharsets.UTF_8); }
 
     @Override public void close() throws IOException {
         Arrays.fill(sendKey, (byte)0);
         Arrays.fill(recvKey, (byte)0);
+        if (framed != null) Arrays.fill(framed, (byte)0);
+        if (encrypted != null) Arrays.fill(encrypted, (byte)0);
+        encrypt = decrypt = null; sendSpec = recvSpec = null;
         try { in.close(); } finally { out.close(); }
     }
 }
