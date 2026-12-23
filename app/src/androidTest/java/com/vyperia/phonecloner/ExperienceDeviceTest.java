@@ -243,6 +243,30 @@ public class ExperienceDeviceTest {
         }
     }
 
+    /** Optional LAN test against a real PC receiver; click the same UI button as a user. */
+    @Test public void sendUiToExternalReceiver() throws Exception {
+        String code = InstrumentationRegistry.getArguments().getString("peerCode", "");
+        Assume.assumeTrue(!code.isEmpty());
+        prefs.edit().putString("language", "en").putBoolean("animations", false).commit();
+        state.clear(); state.error = ""; state.status = "Ready when you are";
+        launch(new Intent());
+        byte[] expected = "Vyperia Phone Cloner local QA fixture 2026-12-23\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        File fixture = new File(ctx.getCacheDir(), "send-ui-lan-qa.txt");
+        Files.write(fixture.toPath(), expected);
+        try {
+            state.add(Collections.singletonList(Content.fileSource(fixture, "Files/send-ui-lan-qa.txt", "file")), 0);
+            until(() -> "true".equals(js("state.count===1")));
+            js("Cloner.result('code'," + JSONObject.quote(code) + ");$('sendBtn').click()");
+            until(() -> (state.active && "Waiting for receiver approval".equals(state.status)) || !state.error.isEmpty());
+            assertTrue(state.error, state.error.isEmpty());
+            until(() -> !state.active);
+            assertEquals(state.error, "Sent 1 files", state.status);
+        } finally {
+            ctx.stopService(new Intent(ctx, TransferService.class)); fixture.delete();
+            state.error = "";
+        }
+    }
+
     @Test public void screenAwakeIsOptionalAndClearsWhenStopped() throws Exception {
         launch(new Intent());
         state.active = true;
