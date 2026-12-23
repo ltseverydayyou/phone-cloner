@@ -57,6 +57,12 @@ final class DirectWifi {
         void start(Context context, Handler handler) throws IOException {
             WifiManager wlan = context.getApplicationContext().getSystemService(WifiManager.class);
             if (wlan == null) throw new IOException("Direct Wi-Fi is not available on this phone");
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    throw new IOException("Direct Wi-Fi requires Nearby devices permission");
+            } else if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                throw new IOException("Direct Wi-Fi requires location permission on this Android version");
+            }
             try {
                 wlan.startLocalOnlyHotspot(new WifiManager.LocalOnlyHotspotCallback() {
                     @Override public void onStarted(WifiManager.LocalOnlyHotspotReservation value) {
@@ -80,6 +86,7 @@ final class DirectWifi {
                         ready.countDown();
                     }
                 }, handler);
+            } catch (SecurityException denied) { throw new IOException("Direct Wi-Fi permission was denied");
             } catch (RuntimeException denied) { throw new IOException("Direct Wi-Fi could not start"); }
         }
         Credentials await() throws Exception {
