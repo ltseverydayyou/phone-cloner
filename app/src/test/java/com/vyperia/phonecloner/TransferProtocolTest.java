@@ -237,7 +237,7 @@ public class TransferProtocolTest {
         // No close/checkpoint: simulate abrupt process death after the acknowledged file.
         File receipt = new File(receipts, id + ".json"), journal = new File(receipt.getPath() + ".journal");
         assertTrue(journal.isFile());
-        assertFalse(new JSONObject(Files.readString(receipt.toPath())).has("0"));
+        assertFalse(new JSONObject(new String(Files.readAllBytes(receipt.toPath()), java.nio.charset.StandardCharsets.UTF_8)).has("0"));
         try (FileOutputStream out = new FileOutputStream(journal, true)) {
             out.write("torn-record".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         }
@@ -246,7 +246,7 @@ public class TransferProtocolTest {
             Files.write(recovered.partial(b.path).toPath(), second);
             recovered.commit(1, b.path, recovered.partial(b.path), bHash, 0);
         }
-        JSONObject compact = new JSONObject(Files.readString(receipt.toPath()));
+        JSONObject compact = new JSONObject(new String(Files.readAllBytes(receipt.toPath()), java.nio.charset.StandardCharsets.UTF_8));
         assertEquals(aHash, compact.getString("0"));
         assertEquals(bHash, compact.getString("1"));
         assertFalse(journal.exists());
