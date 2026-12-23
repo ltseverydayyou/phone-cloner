@@ -106,6 +106,30 @@ public final class Content {
             } else skipped++;
         }
     }
+    /** Explicit selection from our local-picker fallback, never from an arbitrary path passed to JS. */
+    void local(File selected, boolean folder, boolean received) throws Exception {
+        File root=selected.getCanonicalFile();
+        if(received){
+            File verified=TransferStore.validReceived(ctx,root.getPath());
+            if(!verified.canRead())throw new IOException("File unavailable");
+            add(fileSource(verified,"Files/"+Paths.name(verified.getName()),"file"));return;
+        }
+        File storage=Environment.getExternalStorageDirectory().getCanonicalFile();
+        if(!LocalPicker.publicSelection(storage,root))throw new IOException("Choose a shared file");
+        if(folder&&root.isDirectory())localWalk(root,root,"Folders/"+Paths.name(root.getName())+"/",0);
+        else if(root.isFile()&&root.canRead())add(fileSource(root,"Files/"+Paths.name(root.getName()),"file"));
+        else throw new IOException("File unavailable");
+    }
+    private void localWalk(File root,File dir,String prefix,int depth)throws Exception{
+        if(depth>40){skipped++;return;}
+        File[] files=dir.listFiles();if(files==null){skipped++;return;}
+        Arrays.sort(files,Comparator.comparing(File::getName,String.CASE_INSENSITIVE_ORDER));
+        for(File file:files){
+            if(!LocalPicker.safe(root,file)||!file.canRead()){skipped++;continue;}
+            if(file.isDirectory())localWalk(root,file,prefix+Paths.name(file.getName())+"/",depth+1);
+            else if(file.isFile())add(fileSource(file,prefix+Paths.name(file.getName()),"file"));
+        }
+    }
     public void allStorage(boolean remote) throws Exception {
         File root = Environment.getExternalStorageDirectory();
         folder(root, "Storage/", "storage");

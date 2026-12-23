@@ -1,0 +1,20 @@
+<resources>
+<string name="local_picker_title">Избор на локални файлове</string>
+<string name="local_picker_received">Получени файлове</string>
+<string name="local_picker_access">Разрешаване на достъп до още файлове</string>
+<string name="local_picker_empty">Няма достъпни файлове тук</string>
+<string name="local_picker_locations">Местоположения</string>
+<string name="local_picker_add_folder">Добавяне на тази папка</string>
+<string name="local_picker_unavailable">Изборът на файлове е недостъпен. Изберете локални папки.</string>
+<string name="local_picker_cloud_unavailable">Облачните файлове са недостъпни. Изберете локални файлове.</string>
+<string name="local_picker_saved">Запазване на копие в Изтегляния?</string>
+<string name="local_picker_saved_body">Създава се копие, като полученият файл се запазва.</string>
+<string name="local_picker_saved_done">Копието е запазено в Изтегляния.</string>
+<string name="local_picker_no_save">Няма съвместим диалог за запазване. Файлът остава в приложението.</string>
+<string name="local_picker_no_camera">Сканирането е недостъпно. Въведете кода за свързване.</string>
+<string name="local_picker_no_bluetooth">Bluetooth е недостъпен. Използвайте Wi-Fi или Ethernet.</string>
+<string name="local_picker_no_wifi">Директният Wi-Fi е недостъпен. Използвайте съществуващата мрежа.</string>
+<string name="local_picker_no_storage_settings">Настройките за достъп са недостъпни. Файловете остават в приложението.</string>
+<string name="local_picker_no_view">Няма приложение за отваряне или споделяне. Можете да запазите копие.</string>
+<string name="local_picker_no_file">Първо изберете достъпен файл или папка.</string>
+</resources>

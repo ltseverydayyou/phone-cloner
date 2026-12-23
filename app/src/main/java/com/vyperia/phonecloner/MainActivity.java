@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private Runnable afterGrant;
     private File export;
     private boolean showShared;
+    private boolean tv;
     private static final int CHOOSE_SYSTEM_ACCOUNT = 54;
     private final Handler screen = new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService icons = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -45,7 +46,12 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         state = AppState.get(this);
+        tv = DeviceCompat.tv(this);
         web = new WebView(this); web.setBackgroundColor(Color.rgb(10,10,10));
+        if (tv) {
+            web.setFocusable(true);
+            web.setFocusableInTouchMode(true);
+        }
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -57,6 +63,7 @@ public final class MainActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frame);
+        if (tv) web.requestFocus();
         frame.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -68,7 +75,13 @@ public final class MainActivity extends Activity {
         try (InputStream in = getAssets().open("index.html")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
             while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-            web.loadDataWithBaseURL("https://phone-cloner.local/", out.toString(StandardCharsets.UTF_8.name()), "text/html", "UTF-8", null);
+            String html = out.toString(StandardCharsets.UTF_8.name());
+            try (InputStream remote = getAssets().open("tv-input.js")) {
+                ByteArrayOutputStream js = new ByteArrayOutputStream();
+                while ((n = remote.read(buf)) != -1) js.write(buf, 0, n);
+                html = html.replace("</body>", "<script>" + js.toString(StandardCharsets.UTF_8.name()) + "</script></body>");
+            }
+            web.loadDataWithBaseURL("https://phone-cloner.local/", html, "text/html", "UTF-8", null);
         } catch (Exception e) { state.fail(e); }
         Shizuku.addBinderReceivedListenerSticky(binder);
         Shizuku.addRequestPermissionResultListener(shizukuGrant);
@@ -77,7 +90,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); maybeBind(); GoogleSupport.refresh(this);
         screen.removeCallbacks(awake); screen.post(awake);
-        if (state != null && state.active && state.receiving && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)) TransferService.bluetooth(this);
+        if (DeviceCompat.bluetooth(this) && state != null && state.active && state.receiving && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)) TransferService.bluetooth(this);
     }
     @Override protected void onPause() {
         screen.removeCallbacks(awake);
@@ -95,6 +108,10 @@ public final class MainActivity extends Activity {
         if (getSharedPreferences("prefs", 0).getBoolean("shizuku", false) && Privilege.granted()) Privilege.bind(getApplicationContext());
     }
     private final class Bridge {
+        @JavascriptInterface public String deviceCapabilities() {
+            try { return DeviceCompat.snapshot(MainActivity.this).toString(); }
+            catch (Exception e) { return "{}"; }
+        }
         @JavascriptInterface public String words() { return Words.catalog(MainActivity.this).toString(); }
         @JavascriptInterface public String state() {
             try { return state.snapshot().toString(); }
@@ -164,6 +181,8 @@ public final class MainActivity extends Activity {
     }
     private void dispatch(String action, JSONObject args) throws Exception {
         switch (action) {
+            case "tvText": if (tv) tvText(args); break;
+            case "tvSelect": if (tv) tvSelect(args); break;
             case "language":
                 String language = args.optString("value");
                 SharedPreferences.Editor prefs = getSharedPreferences("prefs", 0).edit();
@@ -194,7 +213,9 @@ public final class MainActivity extends Activity {
                     })).show(); break;
             case "folder":
                 if (!idle()) return;
-                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), 11); break;
+                try { startActivityForResult(DeviceCompat.folder(), 11); }
+                catch (ActivityNotFoundException | SecurityException unavailable) { localPicker(true); }
+                break;
             case "all":
                 if (!idle()) return;
                 if (!storage()) { if (Build.VERSION.SDK_INT < 30) ask(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, () -> { try { dispatch("all", new JSONObject()); } catch (Exception e) { state.fail(e); } }); return; }
@@ -242,6 +263,7 @@ public final class MainActivity extends Activity {
                 TransferService.start(this, "receive", null, null); break;
             case "receiveDirect":
                 if (!idle()) return;
+                if (!DeviceCompat.wifi(this)) { deviceNotice(R.string.local_picker_no_wifi); return; }
                 ask(DirectWifi.permissions(), () -> { if (idle()) TransferService.start(this, "receiveDirect", null, null); }); break;
             case "send":
                 if (!idle()) return;
@@ -270,7 +292,9 @@ public final class MainActivity extends Activity {
                     state.accepted = kinds; state.decision.countDown();
                 } break;
             case "decline": if (state.decision != null) { state.accepted = null; state.decision.countDown(); } break;
-            case "scan": startActivityForResult(new Intent(this, ScanActivity.class), 12); break;
+            case "scan":
+                if (!DeviceCompat.camera(this)) { deviceNotice(R.string.local_picker_no_camera); break; }
+                startActivityForResult(new Intent(this, ScanActivity.class), 12); break;
             case "copy":
                 if (state.code.isEmpty()) break;
                 ClipData pairingClip = ClipData.newPlainText("Phone Cloner pairing code", state.code);
@@ -288,12 +312,17 @@ public final class MainActivity extends Activity {
                     bitmap.setPixels(pixels,0,600,0,0,600,600); ByteArrayOutputStream out = new ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.PNG,100,out); bitmap.recycle();
                     return JSONObject.quote("data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP));
                 }); break;
-            case "paired": ask(bluetoothPermissions(), this::paired); break;
-            case "bluetooth": ask(bluetoothPermissions(), () -> {
+            case "paired":
+                if (!DeviceCompat.bluetooth(this)) {deviceNotice(R.string.local_picker_no_bluetooth); break;}
+                ask(bluetoothPermissions(), this::paired); break;
+            case "bluetooth":
+                if (!DeviceCompat.bluetooth(this)) {deviceNotice(R.string.local_picker_no_bluetooth); break;}
+                ask(bluetoothPermissions(), () -> {
                 if (state.active && state.receiving) TransferService.bluetooth(this);
                 openSettings(Settings.ACTION_BLUETOOTH_SETTINGS);
             }); break;
             case "discoverable":
+                if (!DeviceCompat.bluetooth(this)) {deviceNotice(R.string.local_picker_no_bluetooth); break;}
                 ask(bluetoothPermissions(), () -> {
                     try {
                         if (state.active && state.receiving) TransferService.bluetooth(this);
@@ -301,8 +330,7 @@ public final class MainActivity extends Activity {
                     } catch (Exception e) { state.fail(e); }
                 }); break;
             case "storage":
-                if (Build.VERSION.SDK_INT >= 30) startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
-                else ask(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, () -> state.note("Storage access allowed")); break;
+                requestStorageAccess(); break;
             case "wifi": openSettings(Settings.ACTION_WIFI_SETTINGS); break;
             case "hotspot":
                 try { startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS)); } catch (Exception e) { openSettings(Settings.ACTION_SETTINGS); } break;
@@ -328,29 +356,121 @@ public final class MainActivity extends Activity {
                 Intent share = new Intent(Intent.ACTION_SEND).setType(getContentResolver().getType(sharedUri))
                     .putExtra(Intent.EXTRA_STREAM, sharedUri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 share.setClipData(ClipData.newRawUri(sharing.getName(), sharedUri));
-                startActivity(Intent.createChooser(share, text("Share"))); break;
+                try { startActivity(Intent.createChooser(share, text("Share"))); }
+                catch (ActivityNotFoundException | SecurityException unavailable) { deviceNotice(R.string.local_picker_no_view); }
+                break;
             case "open":
                 File file = TransferStore.validReceived(this,args.getString("path"));
                 if (file.getName().endsWith(".apk") || file.getName().endsWith(".apks")) { install(file); break; }
                 Uri uri = ShareProvider.uri(this,file);
                 Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri,getContentResolver().getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                try { startActivity(view); } catch (ActivityNotFoundException e) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(getContentResolver().getType(uri)).putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open or share file")); } break;
+                try { startActivity(view); }
+                catch (ActivityNotFoundException | SecurityException e) {
+                    try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(getContentResolver().getType(uri)).putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open or share file")); }
+                    catch (ActivityNotFoundException | SecurityException unavailable) { deviceNotice(R.string.local_picker_no_view); }
+                }
+                break;
             case "save":
                 export = TransferStore.validReceived(this,args.getString("path"));
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(getContentResolver().getType(ShareProvider.uri(this, export))).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,export.getName()),13); break;
+                try { startActivityForResult(DeviceCompat.save(getContentResolver().getType(ShareProvider.uri(this, export)), export.getName()),13); }
+                catch (ActivityNotFoundException | SecurityException unavailable) { File source=export; export=null; saveLocal(source); }
+                break;
             case "restore": restorePrompt(args.getString("path")); break;
             case "dismiss": state.error = ""; break;
             case "exit": finish(); break;
             default: throw new IOException("Unknown action");
         }
     }
+    private void deviceNotice(int message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+    private void requestStorageAccess() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+            catch (ActivityNotFoundException | SecurityException unavailable) {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+                catch (ActivityNotFoundException | SecurityException absent) { deviceNotice(R.string.local_picker_no_storage_settings); }
+            }
+        } else ask(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, () -> state.note("Storage access allowed"));
+    }
+    private void localPicker(boolean folders) {
+        if (!idle()) return;
+        new LocalPicker(this,folders,(file,received)->{
+            if (!idle()) return;
+            background("selection",()->{
+                Content content=new Content(this);
+                if (received) file.getCanonicalPath(); // validated by TransferStore again before selection
+                File chosen=received?TransferStore.validReceived(this,file.getPath()):file;
+                content.local(chosen,folders,received);
+                content.finish(); return "true";
+            });
+        }, this::requestStorageAccess).start();
+    }
+    private void saveLocal(File source) {
+        if (Build.VERSION.SDK_INT < 29) { deviceNotice(R.string.local_picker_no_save); return; }
+        new AlertDialog.Builder(this).setTitle(R.string.local_picker_saved).setMessage(R.string.local_picker_saved_body)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->background("save",()->{
+                File checked=TransferStore.validReceived(this,source.getPath());
+                if (Build.VERSION.SDK_INT >= 29) {
+                    String mime=getContentResolver().getType(ShareProvider.uri(this,checked));
+                    LocalExport.save(this,checked,mime);
+                    runOnUiThread(()->deviceNotice(R.string.local_picker_saved_done));
+                }
+                return "true";
+            })).show();
+    }
+    private boolean tvField(String id) { return Arrays.asList("pairCode","queueSearch","appSearch","receivedSearch").contains(id); }
+    private void remoteValue(String id,String value) {
+        if(web!=null&&!isDestroyed()) web.evaluateJavascript("window.ClonerRemote&&ClonerRemote.value("+JSONObject.quote(id)+","+JSONObject.quote(value)+")",null);
+    }
+    private void tvText(JSONObject args) {
+        String id=args.optString("id"); if (!tvField(id)) return;
+        android.widget.EditText edit=new android.widget.EditText(this);
+        edit.setSingleLine(true); edit.setSelectAllOnFocus(true); edit.setText(args.optString("value"));
+        edit.setInputType(android.text.InputType.TYPE_CLASS_TEXT | (id.equals("pairCode")?android.text.InputType.TYPE_TEXT_VARIATION_URI:0));
+        edit.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4096)});
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(args.optString("title")).setView(edit)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->remoteValue(id,edit.getText().toString())).create();
+        dialog.show(); edit.requestFocus();
+        if(dialog.getWindow()!=null) dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+    }
+    private void tvSelect(JSONObject args) {
+        String id=args.optString("id"); if (!id.equals("appSort")&&!id.equals("languageSelect")) return;
+        JSONArray labels=args.optJSONArray("labels"), values=args.optJSONArray("values");
+        if(labels==null||values==null||labels.length()!=values.length()||labels.length()<1||labels.length()>20)return;
+        String[] choices=new String[labels.length()];for(int i=0;i<choices.length;i++)choices[i]=labels.optString(i);
+        new AlertDialog.Builder(this).setTitle(args.optString("title")).setSingleChoiceItems(choices,args.optInt("selected",-1),(d,w)->{
+            remoteValue(id,values.optString(w));d.dismiss();
+        }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        // Only handle the TV remote when WebView owns focus. Native dialogs and
+        // Android keyboard continue receiving their normal key events.
+        if (tv && web != null && web.hasFocus() && hasWindowFocus()) {
+            String key=switch(event.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_UP -> "up";
+                case KeyEvent.KEYCODE_DPAD_DOWN -> "down";
+                case KeyEvent.KEYCODE_DPAD_LEFT -> "left";
+                case KeyEvent.KEYCODE_DPAD_RIGHT -> "right";
+                case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_SELECT -> "select";
+                default -> null;
+            };
+            if(key!=null) {
+                if(event.getAction()==KeyEvent.ACTION_DOWN && (!key.equals("select")||event.getRepeatCount()==0))
+                    web.evaluateJavascript("window.ClonerRemote&&ClonerRemote.key("+JSONObject.quote(key)+")",null);
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
     private void openFiles(boolean cloud) {
         if (!idle()) return;
         if (cloud) Toast.makeText(this, text("Open the picker menu and choose Drive or another cloud provider."), Toast.LENGTH_LONG).show();
         try { startActivityForResult(GoogleSupport.files(), 10); }
-        catch (ActivityNotFoundException unavailable) {
-            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 14);
+        catch (ActivityNotFoundException | SecurityException unavailable) {
+            if (cloud) { deviceNotice(R.string.local_picker_cloud_unavailable); return; }
+            try { startActivityForResult(DeviceCompat.getContent(), 14); }
+            catch (ActivityNotFoundException | SecurityException absent) { localPicker(false); }
         }
     }
     private void chooseExistingAccount() {
