@@ -12,8 +12,8 @@ public class EditionTest {
             assertEquals("Download/Vyperia Phone Cloner TV",DeviceCompat.publicDownloadPath());
         } else {
             assertEquals("phone",BuildConfig.FLAVOR);
-            assertEquals(7, BuildConfig.VERSION_CODE);
-            assertTrue(BuildConfig.VERSION_NAME.startsWith("1.4.0"));
+            assertEquals(8, BuildConfig.VERSION_CODE);
+            assertTrue(BuildConfig.VERSION_NAME.startsWith("1.4.1"));
             assertTrue(BuildConfig.APPLICATION_ID.equals("com.vyperia.phonecloner") || BuildConfig.APPLICATION_ID.equals("com.vyperia.phonecloner.debug"));
             assertEquals("Download/Vyperia Phone Cloner",DeviceCompat.publicDownloadPath());
         }
