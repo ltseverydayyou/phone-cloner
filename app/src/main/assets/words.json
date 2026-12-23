@@ -336,5 +336,17 @@
   "Choose another account": "Избери друг акаунт",
   "Google account setup is unavailable on this device. Continue without an account.": "Настройването на акаунт в Google не е достъпно на това устройство. Продължи без акаунт.",
   "Choose the account to use on this device, or add one.": "Избери акаунта за това устройство или добави нов.",
-  "No account selected. You can continue without one.": "Няма избран акаунт. Можеш да продължиш без него."
+  "No account selected. You can continue without one.": "Няма избран акаунт. Можеш да продължиш без него.",
+  "Choose what to send. Your originals stay on this device.": "Избери какво да изпратиш. Оригиналите остават на това устройство.",
+  "Send from this device": "Изпращане от това устройство",
+  "Receive on this device": "Получаване на това устройство",
+  "Use this on the receiving device.": "Избери това на приемащото устройство.",
+  "Open Phone Cloner on both devices. Tap Receive files here, then scan or enter the code on the other device.": "Отвори Phone Cloner и на двете устройства. Тук натисни „Получи файлове“, после сканирай или въведи кода на другото устройство.",
+  "Connect to the receiving device": "Свържи се с приемащото устройство",
+  "Tap Receive files on the other device. Scan or enter its code here.": "Натисни „Получи файлове“ на другото устройство. Сканирай или въведи кода му тук.",
+  "Scan or enter this code on the sending device. Approve the transfer here before files arrive.": "Сканирай или въведи кода на изпращащото устройство. Потвърди прехвърлянето тук, преди да получиш файловете.",
+  "Wi-Fi is usually faster for lots of files. Keep Phone Cloner open on both devices.": "Wi-Fi обикновено е по-бърз за много файлове. Остави Phone Cloner отворен и на двете устройства.",
+  "Your files go straight to your other device. No account needed.": "Файловете се изпращат директно до другото устройство. Не е нужен профил.",
+  "On this device": "На това устройство",
+  "Device language": "Език на устройството"
 }

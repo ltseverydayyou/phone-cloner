@@ -336,5 +336,17 @@
   "Choose another account": "Επιλογή άλλου λογαριασμού",
   "Google account setup is unavailable on this device. Continue without an account.": "Η ρύθμιση λογαριασμού Google δεν είναι διαθέσιμη σε αυτή τη συσκευή. Συνέχισε χωρίς λογαριασμό.",
   "Choose the account to use on this device, or add one.": "Επίλεξε τον λογαριασμό που θέλεις να χρησιμοποιήσεις σε αυτή τη συσκευή ή πρόσθεσε νέο.",
-  "No account selected. You can continue without one.": "Δεν επιλέχθηκε λογαριασμός. Μπορείς να συνεχίσεις χωρίς αυτόν."
+  "No account selected. You can continue without one.": "Δεν επιλέχθηκε λογαριασμός. Μπορείς να συνεχίσεις χωρίς αυτόν.",
+  "Choose what to send. Your originals stay on this device.": "Επιλέξτε τι θα στείλετε. Τα πρωτότυπα παραμένουν σε αυτή τη συσκευή.",
+  "Send from this device": "Αποστολή από αυτή τη συσκευή",
+  "Receive on this device": "Λήψη σε αυτή τη συσκευή",
+  "Use this on the receiving device.": "Χρησιμοποιήστε το στη συσκευή λήψης.",
+  "Open Phone Cloner on both devices. Tap Receive files here, then scan or enter the code on the other device.": "Ανοίξτε το Phone Cloner και στις δύο συσκευές. Πατήστε εδώ «Λήψη αρχείων» και σαρώστε ή εισαγάγετε τον κωδικό στην άλλη συσκευή.",
+  "Connect to the receiving device": "Σύνδεση με τη συσκευή λήψης",
+  "Tap Receive files on the other device. Scan or enter its code here.": "Πατήστε «Λήψη αρχείων» στην άλλη συσκευή. Σαρώστε ή εισαγάγετε εδώ τον κωδικό της.",
+  "Scan or enter this code on the sending device. Approve the transfer here before files arrive.": "Σαρώστε ή εισαγάγετε τον κωδικό στη συσκευή αποστολής. Εγκρίνετε εδώ τη μεταφορά πριν ληφθούν τα αρχεία.",
+  "Wi-Fi is usually faster for lots of files. Keep Phone Cloner open on both devices.": "Το Wi-Fi είναι συνήθως ταχύτερο για πολλά αρχεία. Κρατήστε το Phone Cloner ανοιχτό και στις δύο συσκευές.",
+  "Your files go straight to your other device. No account needed.": "Τα αρχεία μεταφέρονται απευθείας στην άλλη συσκευή. Δεν απαιτείται λογαριασμός.",
+  "On this device": "Σε αυτή τη συσκευή",
+  "Device language": "Γλώσσα συσκευής"
 }
